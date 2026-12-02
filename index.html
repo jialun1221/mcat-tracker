@@ -125,6 +125,8 @@ button.cell{cursor:pointer}
 h1{letter-spacing:-.01em}
 .panel{border-radius:10px;padding:20px}
 .sechead{font-size:1.05rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em;margin:0}
+.dict-defs{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.dict-res{padding:14px 16px}
 .lab-pat{border-top:1px solid var(--line);padding-top:12px}
 .lab-ev{margin:0;padding-left:18px;font-size:.88rem;display:flex;flex-direction:column;gap:3px}
 .lab-old+.lab-old{border-top:1px solid var(--line);padding-top:16px}
@@ -385,7 +387,7 @@ function relDue(s){const n=diffDays(s,todayS());return n<0?`overdue ${-n}d`:n===
 /* ================= storage ================= */
 const KEY="mcat-tracker-v2", OLD_KEY="mcat-gap-tracker-v1";
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
-function blank(){return {v:2,settings:{testDate:"2027-02-12",iv:{no:1,partial:2,yes:5},style:"quick",outlineV:2},topics:[],items:[],wins:[],passages:[],cq:[],weeks:{},legacy:{blocks:[],reads:{}},fls:[],sessions:[],carsLab:{cases:[],reports:[]},sample:false};}
+function blank(){return {v:2,settings:{testDate:"2027-02-12",iv:{no:1,partial:2,yes:5},style:"quick",outlineV:2},topics:[],items:[],wins:[],passages:[],cq:[],weeks:{},legacy:{blocks:[],reads:{}},fls:[],sessions:[],carsLab:{cases:[],reports:[]},vocab:[],sample:false};}
 let S;
 /* one-time move to the AAMC-heading spots. Keeps the old spot in topic.outlineOld. */
 function remapOutline(){
@@ -404,7 +406,7 @@ function load(){
 }
 let KNOWN=null;
 function save(){if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
-function leaveSample(){ if(!S.sample) return; const keep={settings:S.settings,legacy:S.legacy}; S=Object.assign(blank(),keep); }
+function leaveSample(){ if(!S.sample) return; const keep={settings:S.settings,legacy:S.legacy,carsLab:S.carsLab||{cases:[],reports:[]},vocab:S.vocab||[]}; S=Object.assign(blank(),keep); }
 
 /* ================= example records ================= */
 function seedSample(){
@@ -505,16 +507,16 @@ const siteLinks=disc=>{const q=encodeURIComponent(disc.replace("&","and"));retur
 
 /* ================= routing ================= */
 const TABS=[["today","Today"],["practice","Daily Practice"],["cars","CARS"],["fl","Full-Length"],["hub","Knowledge Hub"]];
-const ROUTES=["today","practice","fl","hub","cars","weekly","records","settings","log","retest","map","lab"];
+const ROUTES=["today","practice","fl","hub","cars","weekly","records","settings","log","retest","map","lab","words"];
 let view="today", viewArg=null;
 function go(v,arg){if(v!=="practice"&&PD&&PD.step==="done")PD=null;if(v==="retest"&&(!R||R.i>=R.queue.length))R=null;view=v;viewArg=arg??null;try{const h=ROUTES.includes(v)?"#"+v:"";if(h&&location.hash!==h)history.replaceState(null,"",h);}catch(e){}render();window.scrollTo({top:0});}
 function render(){
   $("#sampleNote").hidden=!S.sample;
-  const active={log:"practice",retest:"today",topic:"hub",map:"hub",logcars:"cars",lab:"cars"}[view]||view;
+  const active={log:"practice",retest:"today",topic:"hub",map:"hub",logcars:"cars",lab:"cars",words:"cars"}[view]||view;
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" data-tab="${k}">${l}</button>`).join("");
   $("#menu").open=false;
   const old=$("#view");const v=old.cloneNode(false);old.replaceWith(v);
-  ({today:vHome,practice:vPractice,hub:vHub,log:vLog,retest:vRetest,cars:vCars,logcars:vLogCars,weekly:vWeekly,records:vRecords,topic:vTopic,settings:vSettings,map:vMap,fl:vFL,lab:vLab})[view](v);
+  ({today:vHome,practice:vPractice,hub:vHub,log:vLog,retest:vRetest,cars:vCars,logcars:vLogCars,weekly:vWeekly,records:vRecords,topic:vTopic,settings:vSettings,map:vMap,fl:vFL,lab:vLab,words:vWords})[view](v);
 }
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)go(b.dataset.tab);});
 $("#menu").addEventListener("click",e=>{const b=e.target.closest("[data-mgo]");if(b)go(b.dataset.mgo);});
@@ -910,6 +912,7 @@ function vCars(v){
     ${W.length?insightList(W.slice(0,3)):`<p class="muted small">Not enough data yet. Log passages and missed questions, or import a full length.</p>`}
   </section>
   <div class="notice" style="margin:0"><span><b>Pattern finder</b> <span class="muted">· ${(S.carsLab?.cases||[]).length} passage${(S.carsLab?.cases||[]).length===1?"":"s"} saved${S.carsLab?.reports?.length?` · last report ${shortD(S.carsLab.reports[S.carsLab.reports.length-1].date)}`:""}</span><br><span class="muted small">Claude finds what keeps going wrong in passages under 50%.</span></span><button class="btn small" data-go="lab">Open</button></div>
+  ${dictPanel()}
   <section class="stack tight"><div class="sec-title"><h3 class="eyebrow">Recent practice</h3>${acc?`<span class="muted small num">Last 2 weeks: ${acc.c}/${acc.q} (${Math.round(acc.c/acc.q*100)}%)</span>`:""}</div>
     ${rec.length?`<ul class="list">${rec.slice(0,5).map(x=>`<li><div class="main">${esc(x.t)}<div class="muted small">${shortD(x.d)} · ${esc(x.s||"")}${x.min?` · ${x.min} min`:""}</div></div><span class="num">${esc(x.v)}</span></li>`).join("")}</ul>`:`<p class="muted small">Nothing logged yet.</p>`}
   </section>
@@ -929,7 +932,7 @@ function vCars(v){
     <details><summary>Common CARS sentence patterns</summary><ul class="list" style="margin-top:6px">${SENTENCE_PATTERNS.map(([t,ex,how])=>`<li><div class="main"><b>${esc(t)}</b><div style="font-size:.88rem;font-style:italic;margin-top:2px">${esc(ex)}</div><div class="sub">${esc(how)}</div></div></li>`).join("")}</ul></details>
   </div></details>
   </div>`;
-  bindCommon(v);
+  bindCommon(v); bindDict(v);
   v.addEventListener("click",e=>{
     const l=e.target.closest("[data-lc]");if(l)go("logcars",{mode:l.dataset.lc});
     const pe=e.target.closest("[data-pedit]");if(pe)go("logcars",{mode:"passage",editId:pe.dataset.pedit});
@@ -2180,6 +2183,84 @@ function bindLabForm(v){
     lab().cases=lab().cases.filter(x=>x.id!==c.id);LAB.edit=null;save();toast("Removed.");render();};
 }
 
+
+/* ================= DICTIONARY (CARS words) =================
+   Lookups use the free Free Dictionary API (api.dictionaryapi.dev, Wiktionary data): no key, no cost.
+   Saved words live in S.vocab = [{id,word,pos,def,ex,src,date,streak,last,known}]. */
+const DICT_URL=w=>`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(w)}`;
+const MW_URL=w=>`https://www.merriam-webster.com/dictionary/${encodeURIComponent(w)}`;
+const vocab=()=>(S.vocab=S.vocab||[]);
+let DICT={q:"",busy:false,res:null,err:"",src:""};
+async function dictLookup(word){
+  const w=word.trim().toLowerCase().replace(/[^a-z\s'-]/g,"").replace(/\s+/g," ");
+  if(!w){DICT.err="Type a word first.";DICT.res=null;return;}
+  DICT.q=w;DICT.busy=true;DICT.err="";DICT.res=null;render();
+  try{const r=await fetch(DICT_URL(w));
+    if(r.status===404){DICT.err="not-found";}
+    else if(!r.ok){DICT.err="down";}
+    else{const data=await r.json();const means=[];
+      (Array.isArray(data)?data:[]).forEach(en=>(en.meanings||[]).forEach(m=>{const ds=(m.definitions||[]).slice(0,3).map(d=>({def:String(d.definition||""),ex:String(d.example||"")})).filter(d=>d.def);
+        if(ds.length)means.push({pos:String(m.partOfSpeech||""),defs:ds,syn:(m.synonyms||[]).slice(0,5).map(String)});}));
+      const ph=(data[0]&&(data[0].phonetic||(data[0].phonetics||[]).map(p=>p.text).find(Boolean)))||"";
+      if(!means.length)DICT.err="not-found";else DICT.res={word:String(data[0].word||w),ph:String(ph),means:means.slice(0,4)};}
+  }catch(e){DICT.err="down";}
+  DICT.busy=false;if(view==="cars")render();
+}
+function dictPanel(){
+  const n=vocab().length, saved=new Set(vocab().map(x=>x.word.toLowerCase()+"|"+x.def));
+  const R=DICT.res;
+  return `<section class="stack tight" id="dict"><div class="sec-title"><h3 class="eyebrow">Dictionary</h3>${n?`<button class="btn link small" data-go="words">My words (${n})</button>`:""}</div>
+    <form class="row" id="dict-f" autocomplete="off"><input id="dict-q" type="search" value="${esc(DICT.q)}" placeholder="Look up a word from a passage" aria-label="Word to look up" style="flex:1;min-width:160px"><button class="btn" ${DICT.busy?"disabled":""}>${DICT.busy?"Looking up…":"Look up"}</button></form>
+    ${DICT.err==="not-found"?`<p class="muted small" style="margin:0">No entry for "${esc(DICT.q)}". Check the spelling, try the base form (e.g. "obfuscate" for "obfuscating"), or <a href="${MW_URL(DICT.q)}" target="_blank" rel="noopener">try Merriam-Webster</a>.</p>`
+      :DICT.err==="down"?`<p class="muted small" style="margin:0">Couldn't reach the dictionary. <a href="${MW_URL(DICT.q)}" target="_blank" rel="noopener">Look it up on Merriam-Webster</a>.</p>`
+      :DICT.err?`<p class="muted small" style="margin:0">${esc(DICT.err)}</p>`:""}
+    ${R?`<div class="panel stack tight dict-res">
+      <div><b style="font-size:1.1rem">${esc(R.word)}</b>${R.ph?` <span class="muted">${esc(R.ph)}</span>`:""}</div>
+      ${R.means.map((m,i)=>`<div class="stack tight"><span class="label">${esc(m.pos)}</span><ol class="dict-defs">${m.defs.map((d,j)=>{const on=saved.has(R.word.toLowerCase()+"|"+d.def);return `<li><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div>${esc(d.def)}${d.ex?`<div class="muted small"><i>"${esc(d.ex)}"</i></div>`:""}</div>${on?`<span class="muted small" style="white-space:nowrap">Saved</span>`:`<button class="btn small" data-dsave="${i}.${j}" style="white-space:nowrap">Save</button>`}</div></li>`;}).join("")}</ol>${m.syn.length?`<div class="muted small">Similar: ${esc(m.syn.join(", "))}</div>`:""}</div>`).join("")}
+      <label class="f">Where you saw it (optional)<input id="dict-src" value="${esc(DICT.src)}" placeholder="e.g. Kaplan FL 2 · P5, or the sentence"></label>
+      <span class="muted small">Definitions from Wiktionary via the Free Dictionary API. Save the meaning that fits the passage.</span></div>`:""}
+  </section>`;
+}
+function bindDict(v){
+  const f=v.querySelector("#dict-f");if(!f)return;
+  f.addEventListener("submit",e=>{e.preventDefault();DICT.src="";dictLookup(f.querySelector("#dict-q").value);});
+  const s=v.querySelector("#dict-src");if(s)s.addEventListener("input",()=>DICT.src=s.value);
+  v.querySelectorAll("[data-dsave]").forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.dsave.split(".").map(Number),m=DICT.res.means[i],d=m.defs[j];
+    vocab().push({id:uid(),word:DICT.res.word,pos:m.pos,def:d.def,ex:d.ex,src:(DICT.src||"").trim(),date:todayS(),streak:0,last:null,known:false});
+    save();toast(`Saved "${DICT.res.word}".`);render();});
+}
+/* My words: list + a short quiz. A word counts as known after 2 "Knew it" in a row on different days. */
+let WQ=null;
+function wordsDue(){const t=todayS();return vocab().filter(w=>!w.known&&w.last!==t).sort((a,b)=>(a.last||"")<(b.last||"")?-1:1);}
+function vWords(v){
+  const all=vocab(), learning=all.filter(w=>!w.known), known=all.filter(w=>w.known);
+  if(WQ&&WQ.i>=WQ.ids.length)WQ.done=true;
+  const cur=WQ&&!WQ.done?all.find(w=>w.id===WQ.ids[WQ.i]):null;
+  const li=w=>`<li><div class="main"><b>${esc(w.word)}</b>${w.pos?` <span class="muted small">${esc(w.pos)}</span>`:""}<div class="small">${esc(w.def)}</div><div class="muted small">${shortD(w.date)}${w.src?" · "+esc(w.src):""}</div></div><button class="btn small" data-wrm="${w.id}">Remove</button></li>`;
+  v.innerHTML=`<div class="stack" style="gap:20px">
+  <button class="btn link" data-go="cars" style="align-self:flex-start">← CARS</button>
+  <div class="stack tight"><h2 style="margin:0">My words</h2><span class="muted small">${learning.length} learning · ${known.length} known. A word counts as known after you get it right on 2 different days in a row.</span></div>
+  <section class="panel stack"><h3 class="sechead">Quiz</h3>
+    ${cur?`<div class="muted small">${WQ.i+1} of ${WQ.ids.length}</div><div style="font-size:1.4rem;font-weight:700">${esc(cur.word)}</div>${cur.src?`<div class="muted small">Seen in: ${esc(cur.src)}</div>`:""}
+      ${WQ.show?`<div>${cur.pos?`<span class="muted small">${esc(cur.pos)}</span> `:""}${esc(cur.def)}</div>${cur.ex?`<div class="muted small"><i>"${esc(cur.ex)}"</i></div>`:""}<div class="row"><button class="btn primary" data-wq="yes">Knew it</button><button class="btn" data-wq="no">Not yet</button></div>`
+        :`<span class="muted small">Say what it means, then check.</span><div class="row"><button class="btn primary" id="wq-show">Show meaning</button></div>`}`
+    :WQ&&WQ.done?`<p style="margin:0">Done: ${WQ.right} of ${WQ.ids.length} right.</p>${wordsDue().length?`<div class="row"><button class="btn primary" id="wq-go">Quiz ${Math.min(10,wordsDue().length)} more</button></div>`:`<p class="muted small" style="margin:0">Nothing left for today.</p>`}`
+    :wordsDue().length?`<div class="row"><button class="btn primary" id="wq-go">Quiz ${Math.min(10,wordsDue().length)} word${Math.min(10,wordsDue().length)>1?"s":""}</button></div>`
+    :`<p class="muted small" style="margin:0">${learning.length?"You've reviewed every learning word today.":all.length?"Every saved word is known.":"Save words from the Dictionary on the CARS tab."}</p>`}
+  </section>
+  ${learning.length?`<section class="stack tight"><h3 class="sechead">Learning <span>· ${learning.length}</span></h3><ul class="list">${learning.slice().reverse().map(li).join("")}</ul></section>`:""}
+  ${known.length?`<details class="panel"><summary>Known (${known.length})</summary><ul class="list" style="margin-top:8px">${known.slice().reverse().map(li).join("")}</ul></details>`:""}
+  </div>`;
+  bindCommon(v);
+  const q=s=>v.querySelector(s);
+  if(q("#wq-go"))q("#wq-go").onclick=()=>{WQ={ids:wordsDue().slice(0,10).map(w=>w.id),i:0,show:false,right:0,done:false};render();};
+  if(q("#wq-show"))q("#wq-show").onclick=()=>{WQ.show=true;render();};
+  v.querySelectorAll("[data-wq]").forEach(b=>b.onclick=()=>{const w=vocab().find(x=>x.id===WQ.ids[WQ.i]),t=todayS();
+    if(w){if(b.dataset.wq==="yes"){WQ.right++;if(w.last!==t)w.streak=(w.streak||0)+1;if(w.streak>=2)w.known=true;}else{w.streak=0;}w.last=t;save();}
+    WQ.i++;WQ.show=false;render();});
+  v.querySelectorAll("[data-wrm]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure="1";b.textContent="Remove?";b.classList.add("danger");return;}
+    S.vocab=vocab().filter(w=>w.id!==b.dataset.wrm);save();render();});
+}
 
 /* ================= boot ================= */
 load(); setTimeout(sweepImgs,3000); KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));
