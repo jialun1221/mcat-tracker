@@ -2132,7 +2132,7 @@ function vLab(v){
   <details class="panel" ${key?"":"open"}><summary>Claude connection${key?" · key saved":""}</summary><div class="stack" style="margin-top:10px">
     <p class="small" style="margin:0">To run this here, paste an API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. API use is billed to your Anthropic Console account, separate from a Claude app plan. Set a monthly spend limit there.</p>
     <p class="small muted" style="margin:0">The key is stored only in this browser. It isn't included in backups and never goes to GitHub. Anyone using this browser profile could use it, so only save it on your own device.</p>
-    <div class="row"><input id="lab-key" type="password" autocomplete="off" placeholder="${key?"•••••••• saved":"sk-ant-…"}" style="flex:1;min-width:180px" aria-label="Claude API key"><button class="btn small" id="lab-keysave">Save key</button>${key?`<button class="btn small" id="lab-keyrm">Remove key</button>`:""}</div>
+    <div class="row"><input id="lab-key" type="password" autocomplete="off" placeholder="${key?"•••••••• saved":"Paste your API key"}" style="flex:1;min-width:180px" aria-label="Claude API key"><button class="btn small" id="lab-keysave">Save key</button>${key?`<button class="btn small" id="lab-keyrm">Remove key</button>`:""}</div>
   </div></details>
   </div>`;
   bindCommon(v);
@@ -2148,7 +2148,7 @@ function vLab(v){
     try{const out=await analyzeWithClaude(cases,s=>{LAB.status=s;const n=$("[role=status]");if(n)n.textContent=s;});labSave(out,cases,"api");toast(`Report saved. Cost about ${usd(out.cost)}.`);}
     catch(e){LAB.err=labErr(e);}
     LAB.busy=false;if(view==="lab")render();};
-  q("#lab-keysave").onclick=()=>{const k=q("#lab-key").value.trim();if(!k)return toast("Paste a key first.");if(!/^sk-ant-/.test(k))return toast("That doesn't look like an Anthropic API key (they start with sk-ant-).");
+  q("#lab-keysave").onclick=()=>{const k=q("#lab-key").value.replace(/\s+/g,"");if(!k)return toast("Paste a key first.");
     toast(setKey(k)?"Key saved in this browser.":"This browser blocked saving the key.");render();};
   if(q("#lab-keyrm"))q("#lab-keyrm").onclick=()=>{setKey("");toast("Key removed from this browser.");render();};
 }
