@@ -123,6 +123,23 @@ button.cell{cursor:pointer}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 h1{letter-spacing:-.01em}
 .panel{border-radius:10px;padding:20px}
+.sechead{font-size:1.05rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em;margin:0}
+.sechead span{color:var(--ink-2);font-weight:600;text-transform:none;letter-spacing:0}
+.okmark{color:var(--yes);font-weight:700;margin-right:2px}
+.pchart{display:grid;grid-template-columns:34px 1fr;gap:0 6px}
+.py{position:relative;height:170px;font-size:.7rem;color:var(--ink-3)}
+.py span{position:absolute;right:0;transform:translateY(50%)}
+.pplot{position:relative;height:170px;display:flex;align-items:flex-end;gap:6px;border-bottom:1px solid var(--ink-3)}
+.pplot .gl{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.pcol{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:flex-end}
+.pbar{width:100%;background:var(--accent);border-radius:4px 4px 0 0;display:flex;justify-content:center;align-items:flex-start;min-height:2px}
+.pbar span{color:var(--accent-ink);font-size:.72rem;font-weight:600;padding-top:3px;white-space:nowrap}
+.pbar.low span{color:var(--ink);position:absolute;bottom:calc(var(--h) + 2px)}
+.pxs{grid-column:2;display:flex;gap:6px;margin-top:4px}
+.px{flex:1;min-width:0;font-size:.68rem;line-height:1.25;color:var(--ink-2);text-align:center;overflow-wrap:anywhere}
+.px b{display:block;color:var(--ink);font-size:.75rem}
+.px .ls{display:none}
+@media (max-width:600px){.px .lf{display:none}.px .ls{display:inline}.px{font-size:.62rem;overflow-wrap:normal}.pchart{grid-template-columns:28px 1fr}.pplot,.pxs{gap:4px}}
 .eyebrow{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3)}
 .small{font-size:.8rem}
 .menu{position:relative}
@@ -483,7 +500,7 @@ function discStats(){
 const siteLinks=disc=>{const q=encodeURIComponent(disc.replace("&","and"));return SITES.map(([n,s])=>`<a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/search?q=site%3A${s}+${q}">${n}</a>`).join("");};
 
 /* ================= routing ================= */
-const TABS=[["today","Today"],["practice","Daily Practice"],["fl","Full-Length"],["hub","Knowledge Hub"],["cars","CARS"]];
+const TABS=[["today","Today"],["practice","Daily Practice"],["cars","CARS"],["fl","Full-Length"],["hub","Knowledge Hub"]];
 const ROUTES=["today","practice","fl","hub","cars","weekly","records","settings","log","retest","map"];
 let view="today", viewArg=null;
 function go(v,arg){if(v!=="practice"&&PD&&PD.step==="done")PD=null;if(v==="retest"&&(!R||R.i>=R.queue.length))R=null;view=v;viewArg=arg??null;try{const h=ROUTES.includes(v)?"#"+v:"";if(h&&location.hash!==h)history.replaceState(null,"",h);}catch(e){}render();window.scrollTo({top:0});}
@@ -950,7 +967,7 @@ document.addEventListener("click",e=>{const c=e.target.closest("[data-cqedit]");
 
 /* ================= FULL LENGTHS ================= */
 const FL_NAMES=["AAMC Sample Test","AAMC FL 1","AAMC FL 2","AAMC FL 3","AAMC FL 4","AAMC FL 5","AAMC FL 6","Blueprint FL","UWorld FL","Kaplan FL","Other"];
-const SEC_ORDER=["CP","CARS","BB","PS"]; const SEC_NAME={CP:"Chem/Phys",CARS:"CARS",BB:"Bio/Biochem",PS:"Psych/Soc"};
+const SEC_ORDER=["CP","CARS","BB","PS"]; const SEC_NAME={CP:"Chem/Phys",CARS:"CARS",BB:"Bio/Biochem",PS:"Psych/Soc"}; const SEC_ABBR={CP:"C/P",CARS:"CARS",BB:"B/B",PS:"P/S"};
 const SEC_SUBJ={CP:["General Chemistry","Organic Chemistry","Physics","Biochemistry"],BB:["Biology","Biochemistry","Organic Chemistry"],PS:["Psychology","Sociology","Research & stats"]};
 const flTotal=f=>SEC_ORDER.every(k=>+f.scores[k])?SEC_ORDER.reduce((a,k)=>a+(+f.scores[k]),0):null;
 /* ================= FULL-LENGTH ================= */
@@ -1204,8 +1221,8 @@ function impParse(txt,f){
     r.dup=have.has(sec+"|"+q); r.on=r.result==="wrong"&&!r.dup&&!!sec; return r;}).filter(r=>r.sec&&r.result);
 }
 function impPassages(rows){
-  const by={}; rows.filter(r=>r.sec==="CARS"&&r.passage>=1&&r.passage<=12).forEach(r=>{const o=by[r.passage]=by[r.passage]||{qs:0,wrong:0,disc:{}};o.qs++;if(r.result==="wrong")o.wrong++;if(r.disc)o.disc[r.disc]=(o.disc[r.disc]||0)+1;});
-  return Object.entries(by).map(([n,o])=>({n:+n,qs:o.qs,wrong:o.wrong,disc:Object.entries(o.disc).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||""})).sort((a,b)=>a.n-b.n);
+  const by={}; rows.filter(r=>r.sec==="CARS"&&r.passage>=1&&r.passage<=12).forEach(r=>{const o=by[r.passage]=by[r.passage]||{qs:0,wrong:0,disc:{},t:0};o.qs++;if(+r.time>o.t)o.t=+r.time;if(r.result==="wrong")o.wrong++;if(r.disc)o.disc[r.disc]=(o.disc[r.disc]||0)+1;});
+  return Object.entries(by).map(([n,o])=>({n:+n,qs:o.qs,wrong:o.wrong,disc:Object.entries(o.disc).sort((a,b)=>b[1]-a[1]).map(x=>x[0])[0]||"",readSec:o.t||""})).sort((a,b)=>a.n-b.n);
 }
 function impPreview(f,withAdd=true){
   if(!IMP||IMP.flId!==f.id) return "";
@@ -1233,7 +1250,7 @@ function impApply(f,quiet){
       S.items.push({id:uid(),flId:f.id,flSec:r.sec,qn:r.q,subject:subj,topicId:tid,result,source:f.name,qref:r.q?"Q"+r.q:"",reasons:[],thought:r.note,nextTime:"",doneDate:f.date,reviewDate:t,created:t,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[],...(r.time?{time:r.time}:{})});nSci++;}});
   const cpBox=$("#imp-cp");
   if(cpBox&&cpBox.checked){const ps=impPassages(IMP.rows); f.carsP=f.carsP||[];
-    ps.forEach(p=>{while(f.carsP.length<p.n)f.carsP.push({qs:"",wrong:"",disc:""});f.carsP[p.n-1]={qs:p.qs,wrong:p.wrong,disc:p.disc||f.carsP[p.n-1].disc||""};});}
+    ps.forEach(p=>{while(f.carsP.length<p.n)f.carsP.push({qs:"",wrong:"",disc:""});f.carsP[p.n-1]={qs:p.qs,wrong:p.wrong,disc:p.disc||f.carsP[p.n-1].disc||"",readSec:p.readSec||f.carsP[p.n-1].readSec||""};});}
   if(quiet) return; IMP=null; save(); toast(`Added ${nSci+nCq} question${nSci+nCq===1?"":"s"}${skip?` (${skip} skipped: no concept)`:""}.`); render();
 }
 let QR={q:"",f:"all",pend:{}};
@@ -1247,6 +1264,22 @@ function flSecStats(f,k){
   return {ms,cats:Object.entries(cat).sort((a,b)=>b[1]-a[1]),ec:Object.entries(ec).sort((a,b)=>b[1]-a[1]),unrev,avgT:tn?Math.round(tsum/tn):null};
 }
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+const parseMMSS=v=>{v=String(v||"").trim();if(!v)return 0;let m=v.match(/^(\d{1,2}):(\d{1,2})$/);if(m&&+m[2]<60)return +m[1]*60+ +m[2];m=v.match(/^(\d{1,3})$/);return m?+m[1]*60:null;};
+/* CARS passages in test order: bar height = % correct, score inside, category + reading time below */
+const DISC_SHORT={"Humanities":"Hum","Social sciences":"Soc sci","Architecture":"Arch","Literature":"Lit","Philosophy":"Phil","Popular culture":"Pop cult","Religion":"Relig","Theater":"Theat","Diverse cultures (humanities)":"Cult (H)","Diverse cultures (social science)":"Cult (S)","Anthropology":"Anthro","Archaeology":"Archae","Economics":"Econ","Education":"Educ","Geography":"Geog","History":"Hist","Linguistics":"Ling","Political science":"Pol sci","Population health":"Pop hlth","Psychology":"Psych","Sociology":"Soc","Studies of diverse cultures":"Cult"};
+const discShort=d=>d?(DISC_SHORT[d]||(d.length>7?d.slice(0,6)+".":d)):"—";
+function cpChart(f){
+  const rows=(f.carsP||[]).map((r,i)=>({r,i})).filter(x=>cpDone(x.r)&&+x.r.qs>0);
+  if(!rows.length) return `<div id="cp-chart"></div>`;
+  const pct=r=>Math.round((r.qs-r.wrong)/r.qs*100);
+  return `<div id="cp-chart" class="stack tight"><span class="label">Passages in test order · % correct</span>
+    <div class="pchart" role="img" aria-label="${esc(rows.map(({r,i})=>`Passage ${i+1}: ${r.qs-r.wrong} of ${r.qs}`).join(", "))}">
+      <div class="py">${[100,50,0].map(v=>`<span style="bottom:${v}%">${v}%</span>`).join("")}</div>
+      <div class="pplot">${[100,50].map(v=>`<i class="gl" style="bottom:${v}%"></i>`).join("")}${rows.map(({r,i})=>{const p=pct(r);
+        return `<div class="pcol" title="${esc(`Passage ${i+1} · ${r.disc||"category not set"} · ${r.qs-r.wrong}/${r.qs} correct (${p}%)${r.readSec?` · read ${mmss(r.readSec)}`:""}`)}"><div class="pbar${p<14?" low":""}" style="height:${Math.max(p,1)}%;--h:${Math.max(p,1)}%"><span>${r.qs-r.wrong}/${r.qs}</span></div></div>`;}).join("")}</div>
+      <div class="pxs">${rows.map(({r,i})=>`<div class="px"><b>${i+1}</b><span class="lf">${esc(r.disc||"—")}</span><span class="ls">${esc(discShort(r.disc))}</span>${r.readSec?`<br><span class="muted">read ${mmss(r.readSec)}</span>`:""}</div>`).join("")}</div>
+    </div></div>`;
+}
 function flBottlenecks(f){
   const out=[], secs=SEC_ORDER.filter(k=>+f.scores[k]).sort((a,b)=>f.scores[a]-f.scores[b]);
   if(secs.length>1&&f.scores[secs[1]]>f.scores[secs[0]]){const st=flSecStats(f,secs[0]);out.push({t:`${SEC_NAME[secs[0]]} is the lowest section (${f.scores[secs[0]]})`,a:st.cats.length?`Review its most-missed area first: ${st.cats[0][0]}.`:`Import or add its missed questions to see why.`});}
@@ -1282,25 +1315,27 @@ function vFLDetail(v,id){
   } else if(tab==="s"){
     body.innerHTML=`<div class="stack" style="gap:20px">${SEC_ORDER.map(k=>{const st=flSecStats(f,k);
       const conf=st.ec.reduce((a,x)=>a+x[1],0), cn=(st.ec.find(x=>x[0]==="content")||[0,0])[1];
-      return `<section class="stack tight"><div class="sec-title"><h3 class="eyebrow">${SEC_NAME[k]} · ${f.scores[k]||"score unknown"}</h3><span class="muted small">${st.ms.length} missed${st.avgT!=null?` · avg ${mmss(st.avgT)} on missed`:""}</span></div>
+      return `<section class="stack tight"><div class="sec-title"><h3 class="sechead">${SEC_NAME[k]} <span>· ${f.scores[k]||"score unknown"}</span></h3><span class="muted small">${st.ms.length} missed${st.avgT!=null?` · avg ${mmss(st.avgT)} on missed`:""}</span></div>
         ${st.ms.length?`<ul class="list">${st.cats.slice(0,4).map(([c,n])=>`<li><span>${esc(c)}</span><span class="num muted">${n}</span></li>`).join("")}</ul>
         <div class="small">${k==="CARS"?(st.ec.length?`Traps: ${st.ec.slice(0,3).map(([t,n])=>`${esc(CARS_TRAPS[t]||t)} ${n}`).join(", ")}`:""):(conf?`Reviewed causes: ${st.ec.map(([e,n])=>`${ERR[e]} ${n}`).join(", ")}`:"")}${st.unrev?`${conf?" · ":""}<span class="muted">${st.unrev} not reviewed</span>`:""}</div>
         ${k!=="CARS"&&conf>=3?`<div class="pa">${cn/conf>=.6?"Mostly content gaps: review content before doing more questions.":cn/conf<=.4?"Mostly reasoning and execution errors: practice with passages, not flashcards.":"A mix of content and reasoning errors."}</div>`:""}`:`<p class="muted small">No missed questions recorded.</p>`}
-        ${k==="CARS"?`<details${(f.carsP||[]).some(cpDone)?" open":""}><summary>Passages</summary><div class="stack" style="margin-top:8px">
-          <div class="tablewrap"><table id="fl-cp"><thead><tr><th>#</th><th>Questions</th><th>Wrong</th><th>Correct</th><th>Category</th><th></th></tr></thead><tbody>
+        ${k==="CARS"?`${cpChart(f)}<details${(f.carsP||[]).some(cpDone)?"":" open"}><summary>${(f.carsP||[]).some(cpDone)?"Edit passages":"Passages"}</summary><div class="stack" style="margin-top:8px">
+          <div class="tablewrap"><table id="fl-cp"><thead><tr><th>#</th><th>Questions</th><th>Wrong</th><th>Correct</th><th>Reading time</th><th>Category</th><th></th></tr></thead><tbody>
           ${(f.carsP=f.carsP?f.carsP:Array.from({length:9},()=>({qs:"",wrong:"",disc:""}))).map((r,i)=>`<tr><td class="num"><b>${i+1}</b></td>
             <td><input type="number" min="1" max="12" inputmode="numeric" data-cp="${i}" data-f="qs" value="${esc(r.qs)}" style="width:70px"></td>
             <td><input type="number" min="0" max="12" inputmode="numeric" data-cp="${i}" data-f="wrong" value="${esc(r.wrong)}" style="width:70px"></td>
             <td class="num" id="cp-pct-${i}">${r.qs!==""&&r.wrong!==""?Math.round((r.qs-r.wrong)/r.qs*100)+"%":"—"}</td>
+            <td><input data-cp="${i}" data-f="read" value="${r.readSec?mmss(r.readSec):""}" placeholder="m:ss" inputmode="numeric" style="width:76px" aria-label="Reading time, passage ${i+1}"></td>
             <td><select data-cp="${i}" data-f="disc" style="min-width:150px">${discOpts(r.disc)}</select></td>
             <td><button class="btn small" data-cprm="${i}" aria-label="Remove passage ${i+1}">Remove</button></td></tr>`).join("")}
           </tbody></table></div>
           <div class="row"><button class="btn small" id="cp-add">+ Add a passage</button><span class="muted" style="font-size:.82rem" id="cp-sum">${cpSummary(f)}</span></div></div></details>`:""}
       </section>`;}).join("")}</div>`;
     $("#fl-cp").onchange=e=>{const el=e.target.closest("[data-cp]");if(!el)return;const i=+el.dataset.cp,k=el.dataset.f;let val=el.value;
+      if(k==="read"){const t=parseMMSS(val);if(val.trim()&&t==null)return toast("Write reading time as m:ss, e.g. 3:20.");f.carsP[i].readSec=t||"";el.value=t?mmss(t):"";save();return;}
       if(k!=="disc")val=val===""?"":Math.max(0,+val);f.carsP[i][k]=val;const r=f.carsP[i];
       if(r.qs!==""&&r.wrong!==""&&+r.wrong>+r.qs){toast("Wrong can't be more than the number of questions.");}
-      $("#cp-pct-"+i).textContent=r.qs!==""&&r.wrong!==""&&+r.qs?Math.round((r.qs-r.wrong)/r.qs*100)+"%":"—";$("#cp-sum").textContent=cpSummary(f);save();};
+      $("#cp-pct-"+i).textContent=r.qs!==""&&r.wrong!==""&&+r.qs?Math.round((r.qs-r.wrong)/r.qs*100)+"%":"—";$("#cp-sum").textContent=cpSummary(f);save();const ch=$("#cp-chart");if(ch)ch.outerHTML=cpChart(f);};
     $("#cp-add").onclick=()=>{f.carsP.push({qs:"",wrong:"",disc:""});save();render();};
     $("#fl-cp").onclick=e=>{const b=e.target.closest("[data-cprm]");if(!b)return;const i=+b.dataset.cprm,r=f.carsP[i];
       if((r.qs!==""||r.wrong!==""||r.disc)&&!b.dataset.sure){b.dataset.sure="1";b.textContent="Remove?";b.classList.add("danger");return;}
@@ -1315,7 +1350,7 @@ function vFLQuestions(body,f){
       <div class="seg" id="fm-sec">${SEC_ORDER.map(k=>`<button type="button" data-v="${k}" aria-pressed="${FM.sec===k}">${SEC_NAME[k]}</button>`).join("")}</div>
       <div id="fm-body"></div></div></details>
     <div class="row"><input id="qr-q" type="search" placeholder="Search concept, note or Q#" value="${esc(QR.q)}" style="flex:1;min-width:160px" aria-label="Search questions">
-     <select id="qr-f" style="width:auto" aria-label="Filter">${[["all","All"],["un","Not reviewed"],...SEC_ORDER.map(k=>[k,SEC_NAME[k]])].map(([k,l])=>`<option value="${k}" ${QR.f===k?"selected":""}>${l}</option>`).join("")}</select></div>
+     <select id="qr-f" style="width:auto" aria-label="Filter"></select></div>
     <div id="qr-list"></div>
     <details class="panel" id="imp"><summary>Import more questions</summary><div class="stack" style="margin-top:10px">
       <textarea id="imp-text" placeholder="Paste the Kaplan review page, or Claude's JSON reply" style="min-height:90px"></textarea>
@@ -1323,14 +1358,17 @@ function vFLQuestions(body,f){
       <div id="imp-prev">${impPreview(f)}</div></div></details>
   </div>`;
   const isUn=m=>m.kind==="sci"?errOf(m.r)==="unknown"&&!(m.r.reasons||[]).length:!(m.r.traps||[]).length&&!m.r.review;
-  const draw=()=>{const q=QR.q.toLowerCase().trim(), ms=flMisses(id).filter(m=>QR.f==="all"||(QR.f==="un"?isUn(m):m.sec===QR.f))
+  const draw=()=>{if(QR.f!=="un")QR.f="all";const inSec=flMisses(id).filter(m=>m.sec===FM.sec), nun=inSec.filter(isUn).length;
+    $("#qr-f").innerHTML=[["all",`All ${SEC_ABBR[FM.sec]} (${inSec.length})`],["un",`Not reviewed (${nun})`]].map(([k,l])=>`<option value="${k}" ${QR.f===k?"selected":""}>${l}</option>`).join("");
+    const q=QR.q.toLowerCase().trim(), ms=inSec.filter(m=>QR.f==="all"||isUn(m))
       .filter(m=>!q||[m.r.qn,m.kind==="sci"?tname(m.r.topicId):m.r.qtype,m.r.thought,m.r.lure,m.r.review,m.r.subject,m.r.disc].join(" ").toLowerCase().includes(q))
       .sort((a,b)=>SEC_ORDER.indexOf(a.sec)-SEC_ORDER.indexOf(b.sec)||(+(a.r.qn||0))-(+(b.r.qn||0)));
     $("#qr-list").innerHTML=ms.length?`<div class="clist">${ms.map(m=>{const r=m.r,p=QR.pend[r.id]||{};
       const cur=m.kind==="sci"?(p.err??errOf(r)):(p.trap??((r.traps||[])[0]||""));
-      return `<div class="crow"><div class="qrow"><span class="main"><span>${r.qn?`<span class="muted num">Q${esc(r.qn)}</span> `:""}<b>${esc(m.kind==="sci"?tname(r.topicId):(r.qtype||"CARS question"))}</b> <span class="muted small">· ${SEC_NAME[m.sec]}${m.kind==="sci"?(()=>{const t=topicById(r.topicId),o=t&&OUT[t.outline];return o?` · ${esc(o.code)} ${esc(o.cat)}`:"";})():(r.disc?" · "+esc(r.disc):"")}</span></span>
-        <span class="pw">${m.kind==="sci"?esc(evidOf(r)):((r.traps||[]).length?"Trap: "+esc(r.traps.map(t=>CARS_TRAPS[t]).join(", ")):(r.review?"Reviewed":"Tested skill · cause not reviewed"))}${r.review?` · <span style="color:var(--ink-2)">${esc(r.review)}</span>`:""}</span>${thumbs(r.imgs,true)}</span>
-        <button class="btn small ${isUn(m)?"primary":""}" data-fmedit="${r.id}">${isUn(m)?"Review":"Edit"}</button></div></div>`;}).join("")}</div>`:`<p class="muted">${flMisses(id).length?"No matches.":"No missed questions yet. Import the review page below."}</p>`;};
+      const done=!isUn(m);
+      return `<div class="crow"><div class="qrow"><span class="main"><span>${done?`<span class="okmark" title="Reviewed" aria-label="Reviewed">✓</span>`:""}${r.qn?`<span class="muted num">Q${esc(r.qn)}</span> `:""}<b>${esc(m.kind==="sci"?tname(r.topicId):(r.qtype||"CARS question"))}</b> <span class="muted small">· ${SEC_ABBR[m.sec]}${m.kind==="sci"?(()=>{const t=topicById(r.topicId),o=t&&OUT[t.outline];return o?` · ${esc(o.code)} ${esc(o.cat)}`:"";})():(r.disc?" · "+esc(r.disc):"")}</span></span>
+        ${(()=>{const bits=[m.kind==="cars"&&(r.traps||[]).length?"Trap: "+esc(r.traps.map(t=>CARS_TRAPS[t]).join(", ")):"",r.review?`<span style="color:var(--ink-2)">${esc(r.review)}</span>`:""].filter(Boolean);return bits.length?`<span class="pw">${bits.join(" · ")}</span>`:"";})()}${thumbs(r.imgs,true)}</span>
+        <button class="btn small ${isUn(m)?"primary":""}" data-fmedit="${r.id}">${isUn(m)?"Review":"Edit"}</button></div></div>`;}).join("")}</div>`:`<p class="muted">${inSec.length?"No matches.":flMisses(id).length?`No missed ${SEC_NAME[FM.sec]} questions logged.`:"No missed questions yet. Import the review page below."}</p>`;};
   draw();
   $("#qr-q").oninput=e=>{QR.q=e.target.value;draw();};
   $("#qr-f").onchange=e=>{QR.f=e.target.value;draw();};
@@ -1345,7 +1383,7 @@ function vFLQuestions(body,f){
     $("#imp-prev").innerHTML=impPreview(f,true);};
   $("#imp-prev").addEventListener("click",e=>{if(e.target.id==="imp-add")impApply(f);if(e.target.id==="imp-clear"){IMP=null;$("#imp-prev").innerHTML="";$("#imp-text").value="";}});
   $("#imp-prev").addEventListener("change",e=>{const c=e.target.closest("[data-imp]");if(c)IMP.rows[+c.dataset.imp].on=c.checked;});
-  $("#fm-sec").onclick=e=>{const b=e.target.closest("[data-v]");if(!b)return;if(FM.editId&&(FM.sec==="CARS")!==(b.dataset.v==="CARS"))return toast("Remove it and log it again to move it between CARS and science.");FM.sec=b.dataset.v;FM.subject=SEC_SUBJ[FM.sec]&&SEC_SUBJ[FM.sec].includes(FM.subject)?FM.subject:"";$("#fm-sec").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===FM.sec));fmBody(f);};
+  $("#fm-sec").onclick=e=>{const b=e.target.closest("[data-v]");if(!b)return;if(FM.editId&&(FM.sec==="CARS")!==(b.dataset.v==="CARS"))return toast("Remove it and log it again to move it between CARS and science.");FM.sec=b.dataset.v;FM.subject=SEC_SUBJ[FM.sec]&&SEC_SUBJ[FM.sec].includes(FM.subject)?FM.subject:"";$("#fm-sec").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===FM.sec));fmBody(f);draw();};
   fmBody(f);
 }
 function fmLoad(f,rid){
@@ -1860,7 +1898,7 @@ document.addEventListener("click",e=>{
     addCard(it,q,a);if(!it.due||it.due<todayS())it.due=addDays(todayS(),1);save();toast(`Card saved. First check ${relDue(it.due)}.`);render();}
 });
 /* ================= KNOWLEDGE HUB ================= */
-let hubF="open", hubQ="";
+let hubF="open", hubQ="", hubAll=false;
 const srcOfItem=i=>i.flId?(((S.fls||[]).find(f=>f.id===i.flId)||{}).name||"Full length")+(i.qn?` Q${i.qn}`:""):[i.source,i.qref].filter(Boolean).join(" ")||"Practice";
 function conceptHistory(c){
   const h=[...c.items.flatMap(i=>(i.attempts||[]).map(a=>({d:a.date,t:`Retention check: ${SELF[a.self].toLowerCase()}`,cls:SELF_CLS[a.self]}))),
@@ -1893,11 +1931,13 @@ function vHub(v){
   </div>`;
   const draw=()=>{const q=hubQ.toLowerCase().trim();
     const list=cs.filter(c=>q?true:hubF==="open"?c.status!=="verified":c.status===hubF).filter(c=>!q||(c.name+" "+c.subject+" "+c.code+" "+c.items.map(i=>tname(i.topicId)+" "+(i.thought||"")).join(" ")).toLowerCase().includes(q));
-    $("#hub-h").textContent=q?`${list.length} match${list.length===1?"":"es"}`:hubF==="open"?"Open concepts":STATUS[hubF][0];
-    $("#hub-list").innerHTML=list.length?list.map(c=>hubRow(c,open===c.k)).join(""):`<p class="muted">${cs.length?"Nothing here.":"Log a practice session or import a full length to build this list."}</p>`;};
+    const top=!q&&hubF==="open"&&!hubAll&&!(open&&list.slice(6).some(c=>c.k===open)), shown=top?list.slice(0,6):list;
+    $("#hub-h").textContent=q?`${list.length} match${list.length===1?"":"es"}`:hubF==="open"?(top&&list.length>6?"Top 6 to study now":"Open concepts"):STATUS[hubF][0];
+    $("#hub-list").innerHTML=list.length?shown.map(c=>hubRow(c,open===c.k)).join("")+(top&&list.length>6?`<button class="btn link small" id="hub-all" style="align-self:flex-start">Show all ${list.length} open concepts</button>`:!q&&hubF==="open"&&hubAll&&list.length>6?`<button class="btn link small" id="hub-all" style="align-self:flex-start">Show top 6 only</button>`:""):`<p class="muted">${cs.length?"Nothing here.":"Log a practice session or import a full length to build this list."}</p>`;};
   draw();
   bindCommon(v);
   $("#hub-q").oninput=e=>{hubQ=e.target.value;draw();};
+  $("#hub-list").addEventListener("click",e=>{if(e.target.id==="hub-all"){hubAll=!hubAll;draw();}});
   v.querySelectorAll("[data-hf]").forEach(b=>b.onclick=()=>{hubF=hubF===b.dataset.hf?"open":b.dataset.hf;render();});
   v.addEventListener("click",e=>{const r=e.target.closest("[data-rev]");if(r){markReviewed(r.dataset.rev);toast("Marked reviewed. Retest it in a day or two.");go("hub",{open:r.dataset.rev});}});
   vMap($("#hub-map"));
