@@ -1803,7 +1803,7 @@ const ERR_CUES={
     [2,/\bplugged\b|\bcomput(e|ed|ing)\b|\bcalculat(e|ed|ing|ion)\b|\bexponent|\blog rules?\b|\bdimensional analysis\b|\bscientific notation\b/],[1,/\bmath\b|\bequation\b|\bformula\b/]],
   interpretation:[[3,/\bmis-?read\b|\bmis-?interpret|\bread (it|the (question|stem|graph|table|figure|passage|choices?)) (wrong|too fast|incorrectly)\b|\b(didn'?t|did not) read\b|\bskimm?(ed)?\b|\boverlook|\bcareless\b|\brushed\b/],
     [3,/\bmissed (the )?(word|"?not"?|"?except"?|"?least"?|negative|qualifier|key word|detail in the (question|stem))\b|\b(answered|solved) (the )?wrong (question|thing)\b|\bquestion (was )?(asking|asked) (for|about)\b|\bwrong (variable|axis|curve|line|column|row)\b|\b(didn'?t|did not) (see|notice)\b/],
-    [2,/\b(graph|figure|table|chart|axis|axes|legend|data)\b|\bconfused by the (question|wording|stem|graph|figure|table)\b|\bwording\b/]],
+    [2,/\b(read|reading|looked at|look at|interpret(ed|ing)?|misjudged)\b.{0,25}\b(graph|figure|table|chart|axis|axes|legend|data)\b|\bconfused by the (question|wording|stem|graph|figure|table)\b|\bwording\b/]],
   reasoning:[[3,/\b(narrowed|narrow) (it )?(down )?to (two|2)\b|\bbetween (two|2) (answers|choices)\b|\b50 ?\/ ?50\b|\bsecond[- ]guess|\bchanged my answer\b|\bover ?th(ought|ink|inking)\b|\bassum(ed|ption)\b|\bfaulty logic\b|\bflawed (logic|reasoning)\b/],
     [3,/\bpicked\b.{0,40}\b(instead of|over)\b|\bchose\b.{0,40}\b(instead of|over)\b|\btoo (extreme|strong|broad|narrow)\b|\bout of scope\b|\bbeyond the passage\b|\bnot supported\b|\b(didn'?t|did not) (eliminate|justify|check (the )?(other|each) (answer|choice))\b|\bfell for\b|\btrap\b/],
     [2,/\breason(ing|ed)?\b|\blogic\b|\binfer|\beliminat|\bevidence\b|\bjustif/],[1,/\bpicked\b|\bchose\b|\bwent with\b/]],
@@ -1815,7 +1815,9 @@ function errScores(s){const t=String(s).toLowerCase().replace(/[’‘]/g,"'"),s
   for(const k of ERR_ORDER){sc[k]=0;for(const [w,r] of ERR_CUES[k])if(r.test(t))sc[k]+=w;}return sc;}
 const diagOf=s=>{const m=String(s).match(/(?:-+>|→|=>)\s*([\s\S]+)$/);return m?m[1]:"";};
 function classifyErr(s){const d=diagOf(s);if(d){const k=classifyErr1(d);if(k!=="unknown")return k;}return classifyErr1(s);}
-function classifyErr1(s){const sc=errScores(s);let best="unknown",bs=0;for(const k of ERR_ORDER)if(sc[k]>bs){bs=sc[k];best=k;}return best;}
+function classifyErr1(s){const sc=errScores(s);let best="unknown",bs=0;for(const k of ERR_ORDER)if(sc[k]>bs){bs=sc[k];best=k;}
+  if(best==="unknown"&&String(s).trim().split(/\s+/).length>=6&&!/\b(i|my|me)\b/i.test(s))best="content";
+  return best;}
 /* The concept named in a note: the words after "forgot / didn't know / mixed up / confused" etc., up to the first clause break. */
 const cleanConcept=s=>{let t=String(s).replace(/[’‘]/g,"'").replace(/\s+/g," ").trim();
   const head=t.match(/^([^:]{3,100}):\s/);if(head&&!/(-+>|→)/.test(head[1]))t=head[1].replace(/^(?:(?:was |it )?asked (?:me )?(?:to (?:pick|choose|find|identify|determine|select)|about|for)|question (?:on|about|asking about))\s+(?:the |a |an )?/i,"");
@@ -2266,7 +2268,17 @@ Reasons:
 - interpretation: misread the question stem, a figure, graph, table or the answer choices; missed NOT or EXCEPT; read too fast.
 - unknown: the note doesn't say why.
 
-Students often write their own diagnosis after "-->" or "this is ...". Treat it as the main evidence and keep their words in "why", then map it to the closest reason (an "experimental design error" where they forgot what a control is for is content; where they knew it but couldn't use it in the setup, application). Text before a colon usually names the topic.
+How this student writes notes: the question number, the topic, a colon, then the correct reasoning, the thing they should have known. They usually don't say why they missed it, so infer it from what the explanation contains:
+- it states a fact, definition, mechanism or relationship (what X is, what Y does, how A changes B) → content
+- it explains how a known concept maps onto this passage's experiment, data or scenario → application
+- it points to something in the stem, figure, table or choices they should have noticed → interpretation
+- it walks through math, units or a conversion → calculation
+- it compares answer choices or explains why the tempting choice is wrong on logic → reasoning
+If a note does say why ("I forgot", "I misread"), use that. Text before the colon names the topic.
+Examples from this student, with their own diagnosis:
+"Q3 - nature of enzyme function: asked to pick the best competitive inhibitor for Enzyme X; since enzymes work by binding and stabilizing the transition state, transition state analogs that structurally resemble a reaction's transition state can strongly bind and inhibit an enzyme." → content; concept "enzymes stabilize the transition state (transition state analogs as inhibitors)"; why "Forgot that enzymes work by binding and stabilizing the transition state."
+"Q6 - mixed up loading control and positive control: in WB, GAPDH is a loading control to check the presence of material, but not a positive control since it's not part of the experimental testing" → content (experimental design); concept "loading vs positive controls in Western blots"; why "Forgot the purposes of different experimental controls."
+"Q7 - asked to pick the Michaelis-Menten graphs for non-competitive inhibitor: Km unchange, Vmax decrease" → content; concept "noncompetitive inhibition on Michaelis-Menten graphs"; why "Unfamiliar with the Michaelis-Menten graph and how Km and Vmax change."
 Pick the root cause: the one that, if fixed, would have prevented the miss. If a second cause is clearly stated, put it in "also"; otherwise "none". Examples: "forgot to convert mL to L" is calculation; "forgot the Nernst equation" is content; "knew Le Chatelier but didn't see it in the experiment" is application; "narrowed it to two, picked B because it sounded right" is reasoning.
 concept: the specific science concept the question tested, in a few words (e.g. "competitive inhibition and Km"). Use the topic given when the note doesn't name one. Empty for CARS.
 why: one short plain sentence on what went wrong, based only on the note. No advice.
