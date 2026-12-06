@@ -1980,7 +1980,7 @@ function conceptHistory(c){
 }
 function hubRow(c,open){
   const hist=conceptHistory(c);
-  return `<details class="crow" ${open?"open":""} data-ck="${esc(c.k)}"><summary><span class="main"><span><b>${esc(c.name)}</b>${c.code?` <span class="code">${c.code}</span>`:""} <span class="muted small">· ${esc(c.subject)}</span></span><span class="pw">${esc(conceptGap(c))}</span><span class="pa">${esc(conceptAction(c))}</span></span><span class="status ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span></summary>
+  return `<details class="crow" ${open?"open":""} data-ck="${esc(c.k)}"><summary><span class="main"><span><b>${esc(c.name)}</b>${c.code?` <span class="code">${c.code}</span>`:""} <span class="muted small">· ${esc(c.subject)}</span></span><span class="pw">${esc(conceptGap(c))}</span></span><span class="status ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span></summary>
    <div class="stack tight cbody">
     <span class="muted small">${esc(conceptWhy(c))}</span>
     <span class="label">Evidence</span>
