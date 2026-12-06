@@ -13,18 +13,21 @@
   --accent:#1a56db; --accent-ink:#ffffff; --accent-soft:#e8effc;
   --no:#c0392b; --no-soft:#fbe9e7; --part:#9a6700; --part-soft:#fbf1d9; --yes:#1e7d46; --yes-soft:#e3f3e9;
   --h0:#f1f1f1; --h1:#fde3d2; --h2:#f8b996; --h3:#ee8a5e; --h4:#d4462f; --hok:#e3f3e9;
+  --hl:#fde68a; --tc-r:#c62828; --tc-o:#c2620a; --tc-g:#2e7d32; --tc-b:#1d4ed8; --tc-p:#7b3fb5;
   --font:"Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#121212; --panel:#121212; --sunk:#1e1e1e; --ink:#eeeeee; --ink-2:#bbbbbb; --ink-3:#888888; --line:#2e2e2e;
   --accent:#7aa2f7; --accent-ink:#0d0d0d; --accent-soft:#1d2740;
   --no:#ef8a7a; --no-soft:#3a2220; --part:#e0b452; --part-soft:#362d1c; --yes:#6cc893; --yes-soft:#1b3024;
-  --h0:#262626; --h1:#4a2a20; --h2:#7a3a24; --h3:#b04a2c; --h4:#f07a63; --hok:#1b3024; color-scheme:dark}}
+  --h0:#262626; --h1:#4a2a20; --h2:#7a3a24; --h3:#b04a2c; --h4:#f07a63; --hok:#1b3024; color-scheme:dark;
+  --hl:#6b5512; --tc-r:#f08a7a; --tc-o:#f0a25a; --tc-g:#6cc893; --tc-b:#8fb0fa; --tc-p:#c49af0}}
 :root[data-theme="dark"]{
   --bg:#121212; --panel:#121212; --sunk:#1e1e1e; --ink:#eeeeee; --ink-2:#bbbbbb; --ink-3:#888888; --line:#2e2e2e;
   --accent:#7aa2f7; --accent-ink:#0d0d0d; --accent-soft:#1d2740;
   --no:#ef8a7a; --no-soft:#3a2220; --part:#e0b452; --part-soft:#362d1c; --yes:#6cc893; --yes-soft:#1b3024;
-  --h0:#262626; --h1:#4a2a20; --h2:#7a3a24; --h3:#b04a2c; --h4:#f07a63; --hok:#1b3024; color-scheme:dark}
+  --h0:#262626; --h1:#4a2a20; --h2:#7a3a24; --h3:#b04a2c; --h4:#f07a63; --hok:#1b3024; color-scheme:dark;
+  --hl:#6b5512; --tc-r:#f08a7a; --tc-o:#f0a25a; --tc-g:#6cc893; --tc-b:#8fb0fa; --tc-p:#c49af0}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -60,7 +63,7 @@ nav.tabs .dot{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;
 .fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 .notice{background:var(--sunk);border-radius:5px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:.88rem}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-weight:700;z-index:20;max-width:calc(100% - 32px)}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:700;color:var(--ink-2);min-width:0}
+label.f,div.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:700;color:var(--ink-2);min-width:0}
 input,select,textarea{font:inherit;font-weight:400;font-size:.92rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 10px;width:100%;min-width:0}
 input[type=checkbox]{width:auto}
 textarea{min-height:60px;resize:vertical}
@@ -70,6 +73,18 @@ textarea{min-height:60px;resize:vertical}
 .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .chip.sugg{border-style:dashed}
 .req::after{content:" *";color:var(--no)}
+mark{background:var(--hl);color:inherit;padding:0 1px;border-radius:2px}
+.tc-r{color:var(--tc-r)}.tc-o{color:var(--tc-o)}.tc-g{color:var(--tc-g)}.tc-b{color:var(--tc-b)}.tc-p{color:var(--tc-p)}
+.rt{border:1px solid var(--line);border-radius:5px;background:var(--panel);min-width:0}
+.rt:focus-within{border-color:var(--accent)}
+.rt-bar{display:flex;gap:2px;padding:3px 4px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.rt-bar button{border:0;background:none;color:var(--ink-2);font:700 .82rem var(--font);min-width:28px;height:26px;border-radius:4px;cursor:pointer;padding:0 6px}
+.rt-bar button:hover{background:var(--sunk)}
+.rt-bar i{font-style:normal}
+.rt-hl{background:var(--hl);color:var(--ink);padding:0 4px;border-radius:2px}
+.rt-bar .rt-clr{margin-left:auto;font-weight:400;color:var(--ink-3)}
+.rt-ed{padding:8px 10px;font-size:.92rem;font-weight:400;color:var(--ink);outline:none;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;line-height:1.45}
+.rt-ed:empty::before{content:attr(data-ph);color:var(--ink-3);white-space:pre-line;pointer-events:none}
 .sec-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .why{font-size:.85rem;color:var(--ink-2)}
 .status{display:inline-flex;align-items:center;font:700 .72rem var(--font);border-radius:4px;padding:2px 7px;white-space:nowrap}
@@ -434,6 +449,86 @@ function seedSample(){
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* ================= RICH NOTES =================
+   Bold, highlight and text color on your own notes. The plain text field is unchanged
+   (parsing, search and Claude read only that). Formatting is stored beside it in
+   obj.fmt[field] as small HTML (b, mark, span.tc-x), one line per "\n". If the plain text
+   is later changed somewhere else, the stale formatting is ignored. */
+const RT_COL={r:"Red",o:"Orange",g:"Green",b:"Blue",p:"Purple"};
+const RT_HEX={r:[198,40,40],o:[217,115,13],g:[46,125,50],b:[29,78,216],p:[123,63,181]};
+function rtColor(v){v=String(v||"");const m=v.match(/--tc-([rogbp])/);if(m)return m[1];
+  let rgb=null;const a=v.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/),h=v.match(/^#([0-9a-f]{6})$/i);
+  if(a)rgb=[+a[1],+a[2],+a[3]];else if(h)rgb=[0,2,4].map(i=>parseInt(h[1].slice(i,i+2),16));if(!rgb)return "";
+  let best="",bd=1e9;Object.entries(RT_HEX).forEach(([k,c])=>{const d=Math.hypot(c[0]-rgb[0],c[1]-rgb[1],c[2]-rgb[2]);if(d<bd){bd=d;best=k;}});return bd<70?best:"";}
+function rtStyle(el,p){const st={...p},tg=el.tagName,cs=el.style||{};
+  if(tg==="B"||tg==="STRONG")st.b=1;const fw=cs.fontWeight;if(fw)st.b=fw==="bold"||+fw>=600?1:0;
+  if(tg==="MARK")st.h=1;const bg=cs.backgroundColor;if(bg)st.h=/^(transparent|initial|inherit|unset|none)$|rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(bg)?0:1;
+  const cl=[...(el.classList||[])].find(c=>/^tc-[rogbp]$/.test(c));if(cl)st.c=cl[3];
+  const col=cs.color||(tg==="FONT"&&el.getAttribute("color"))||"";if(col)st.c=rtColor(col);
+  return st;}
+const rtKey=st=>(st.b?"b":"")+(st.h?"h":"")+(st.c?"c"+st.c:""), rtK=k=>({b:k[0]==="b",h:k.includes("h"),c:(k.match(/c([rogbp])/)||[])[1]||""});
+/* DOM -> {t: text, s: one style key per character}. Works on the editor and on stored HTML. */
+function rtWalk(root){let t="";const s=[];
+  const add=(x,k)=>{x=x.replace(/ /g," ");t+=x;for(let i=0;i<x.length;i++)s.push(x[i]==="\n"?"":k);};
+  const walk=(n,st)=>{if(n.nodeType===3){add(n.nodeValue,rtKey(st));return;}if(n.nodeType!==1)return;
+    const tg=n.tagName;if(tg==="BR"){add("\n","");return;}if(/^(SCRIPT|STYLE)$/.test(tg))return;
+    const blk=/^(DIV|P|LI|H\d)$/.test(tg);if(blk&&t&&!t.endsWith("\n"))add("\n","");
+    const ns=rtStyle(n,st);n.childNodes.forEach(c=>walk(c,ns));};
+  root.childNodes.forEach(c=>walk(c,{}));
+  if(root.isContentEditable||root.contentEditable==="true"){/* editor: trim the ends like .value.trim() */
+    const a=t.length-t.trimStart().length,b=t.trimEnd().length;t=t.slice(a,b);s.splice(0,a);s.length=t.length;}
+  return {t,s};}
+function rtSegHTML(x){if(!x.s.some(Boolean))return "";let out="",i=0;
+  while(i<x.t.length){if(x.t[i]==="\n"){out+="\n";i++;continue;}let j=i;while(j<x.t.length&&x.t[j]!=="\n"&&x.s[j]===x.s[i])j++;
+    const k=rtK(x.s[i]||"");let h=esc(x.t.slice(i,j));
+    if(k.h)h=`<mark>${h}</mark>`;if(k.b)h=`<b>${h}</b>`;if(k.c)h=`<span class="tc-${k.c}">${h}</span>`;out+=h;i=j;}
+  return out;}
+const RT_CACHE=new Map();
+function rtParse(h){if(RT_CACHE.has(h))return RT_CACHE.get(h);const tp=document.createElement("template");tp.innerHTML=String(h).replace(/\n/g,"<br>");
+  const r=rtWalk(tp.content);if(RT_CACHE.size>500)RT_CACHE.clear();RT_CACHE.set(h,r);return r;}
+/* plain text + stored formatting -> {t,s}; formatting is dropped if it no longer matches the text */
+function rtChars(text,fmt){const t=String(text||"").replace(/\r/g,"");if(fmt){const r=rtParse(fmt);if(r.t===t)return {t,s:r.s.slice()};}return {t,s:Array(t.length).fill("")};}
+function rtShow(text,fmt){if(!text)return "";if(!fmt)return esc(text);const r=rtChars(text,fmt);return r.s.some(Boolean)?rtSegHTML(r):esc(text);}
+const rtx=(o,f)=>o?rtShow(o[f],o.fmt&&o.fmt[f]):"";
+function setFmt(o,f,h){if(h){(o.fmt=o.fmt||{})[f]=h;}else if(o.fmt){delete o.fmt[f];if(!Object.keys(o.fmt).length)delete o.fmt;}}
+/* character-segment helpers used to carry formatting through splitEntries */
+const segSl=(x,a,b)=>({t:x.t.slice(a,b),s:x.s.slice(a,b)}), segCat=(a,b)=>({t:a.t+b.t,s:a.s.concat(b.s)}), segPl=t=>({t,s:Array(t.length).fill("")});
+function segTrim(x){const a=x.t.length-x.t.trimStart().length;return segSl(x,a,a+x.t.trim().length);}
+function segSquash(x){let t="",s=[];for(let i=0;i<x.t.length;i++){const w=/\s/.test(x.t[i]);if(w&&/\s$/.test(t))continue;t+=w?" ":x.t[i];s.push(x.s[i]);}return segTrim({t,s});}
+/* editor */
+function rtEditHTML(text,fmt){const r=rtChars(text,fmt);if(!r.t)return "";
+  let off=0;return r.t.split("\n").map(l=>{const x=segSl(r,off,off+l.length);off+=l.length+1;if(!l)return "<div><br></div>";
+    let h="",i=0;while(i<x.t.length){let j=i;while(j<x.t.length&&x.s[j]===x.s[i])j++;const k=rtK(x.s[i]||"");let p=esc(x.t.slice(i,j));
+      if(k.h)p=`<span style="background-color:var(--hl)">${p}</span>`;if(k.b)p=`<b>${p}</b>`;if(k.c)p=`<span style="color:var(--tc-${k.c})">${p}</span>`;h+=p;i=j;}
+    return `<div>${h}</div>`;}).join("");}
+function rtBox(id,text,fmt,o={}){
+  return `<div class="rt"><div class="rt-bar" role="toolbar" aria-label="Formatting"><button type="button" data-rc="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button><button type="button" data-rc="hl" title="Highlight" aria-label="Highlight"><span class="rt-hl">H</span></button>${Object.entries(RT_COL).map(([k,n])=>`<button type="button" data-rc="c" data-c="${k}" title="${n} text" aria-label="${n} text"><i class="tc-${k}">A</i></button>`).join("")}<button type="button" data-rc="clr" title="Clear formatting" aria-label="Clear formatting" class="rt-clr">Clear</button></div>
+  <div class="rt-ed" id="${id}" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" data-ph="${esc(o.ph||"")}" style="min-height:calc(${o.rows||3}*1.45em + 16px)">${rtEditHTML(text,fmt)}</div></div>`;}
+/* the editor reads like a textarea: el.value is the plain text, el.fmt the formatting */
+function rtWire(el){if(el._rt)return;el._rt=1;
+  Object.defineProperty(el,"value",{configurable:true,get(){return rtWalk(el).t;}});
+  Object.defineProperty(el,"fmt",{configurable:true,get(){return rtSegHTML(rtWalk(el));}});}
+function rtWireAll(root){(root||document).querySelectorAll(".rt-ed").forEach(rtWire);}
+function rtSelIn(ed){const sel=getSelection();return sel.rangeCount&&ed.contains(sel.getRangeAt(0).commonAncestorContainer);}
+function rtStyleAt(ed){const sel=getSelection();let n=sel.anchorNode;if(!n||!ed.contains(n))return {};if(n.nodeType===3)n=n.parentNode;
+  const chain=[];while(n&&n!==ed){chain.unshift(n);n=n.parentNode;}return chain.reduce((st,el)=>rtStyle(el,st),{});}
+/* execCommand writes fixed colors; swap them for theme tokens so they read in dark mode too */
+function rtTokens(ed){ed.querySelectorAll("[style],font[color]").forEach(el=>{const cs=el.style;
+  if(cs.color&&!/var\(/.test(cs.color)){const c=rtColor(cs.color);if(c)cs.color=`var(--tc-${c})`;else cs.removeProperty("color");}
+  if(el.tagName==="FONT"){const c=rtColor(el.getAttribute("color"));el.removeAttribute("color");if(c)cs.color=`var(--tc-${c})`;}
+  if(cs.backgroundColor&&!/var\(/.test(cs.backgroundColor)){if(/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/.test(cs.backgroundColor))cs.removeProperty("background-color");else cs.backgroundColor="var(--hl)";}});}
+function rtCmd(ed,b){ed.focus();if(!rtSelIn(ed))return;const cur=rtStyleAt(ed),x=(c,v)=>document.execCommand(c,false,v);
+  const rc=b.dataset.rc;
+  if(rc==="bold"){x("styleWithCSS",false);x("bold");}
+  else if(rc==="hl"){x("styleWithCSS",true);x("hiliteColor",cur.h?"transparent":"rgb(250, 204, 21)");}
+  else if(rc==="c"){const c=b.dataset.c;x("styleWithCSS",true);x("foreColor",cur.c===c?getComputedStyle(ed).color:"rgb("+RT_HEX[c].join(", ")+")");}
+  else if(rc==="clr"){x("removeFormat");x("styleWithCSS",true);x("hiliteColor","transparent");x("foreColor",getComputedStyle(ed).color);}
+  rtTokens(ed);ed.dispatchEvent(new Event("input",{bubbles:true}));}
+document.addEventListener("mousedown",e=>{const b=e.target.closest(".rt-bar button");if(b)e.preventDefault();});
+document.addEventListener("click",e=>{const b=e.target.closest(".rt-bar button");if(!b)return;const ed=b.closest(".rt").querySelector(".rt-ed");if(ed)rtCmd(ed,b);});
+document.addEventListener("paste",e=>{const ed=e.target.closest&&e.target.closest(".rt-ed");if(!ed)return;e.preventDefault();
+  document.execCommand("insertText",false,(e.clipboardData||window.clipboardData).getData("text/plain"));});
+new MutationObserver(()=>rtWireAll()).observe(document.documentElement,{childList:true,subtree:true});
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2800);}
 async function copy(text,ok){try{await navigator.clipboard.writeText(text);toast(ok||"Copied");}catch(e){toast("Copy was blocked. Select the text and copy it yourself.");}}
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9À-￿]+/g,"");
@@ -625,7 +720,7 @@ function vLog(v){
   if(arg.editId){editing=S.items.find(i=>i.id===arg.editId);}
   if(!F||F._for!==(arg.editId||"new")){
     F=freshForm();F._for=arg.editId||"new";
-    if(editing)Object.assign(F,{subject:editing.subject,topic:tname(editing.topicId),result:editing.result,source:editing.source,qref:editing.qref,doneDate:editing.doneDate,reasons:[...(editing.reasons||[])],thought:editing.thought,nextTime:editing.nextTime,outline:(topicById(editing.topicId)||{}).outline||"",outManual:true,imgs:(editing.imgs||[]).slice()});
+    if(editing)Object.assign(F,{subject:editing.subject,topic:tname(editing.topicId),result:editing.result,source:editing.source,qref:editing.qref,doneDate:editing.doneDate,reasons:[...(editing.reasons||[])],thought:editing.thought,nextTime:editing.nextTime,fmt:{...(editing.fmt||{})},outline:(topicById(editing.topicId)||{}).outline||"",outManual:true,imgs:(editing.imgs||[]).slice()});
   }
   const full=S.settings.style==="full";
   const recentSubj=S.items.length?S.items[S.items.length-1].subject:"";
@@ -642,8 +737,8 @@ function vLog(v){
       <div class="stack" style="margin-top:10px">
         <div class="fields"><label class="f">Source<select id="l-src"><option value="">Not specified</option>${SCI_SOURCES.map(s=>`<option ${s===F.source?"selected":""}>${s}</option>`).join("")}</select></label></div>
         <div class="stack tight"><span class="label">Why I missed it</span><div class="chips" id="l-rsn">${Object.entries(REASONS).map(([k,l])=>`<button type="button" class="chip" data-rsn="${k}" aria-pressed="${F.reasons.includes(k)}">${l}</button>`).join("")}</div></div>
-        <label class="f">What I was thinking<textarea id="l-thought" placeholder="e.g. Thought a negative protein sticks to a negative resin">${esc(F.thought)}</textarea></label>
-        <label class="f">How to tell next time<textarea id="l-next" placeholder="e.g. First compare pH and pI to get net charge, then pick the opposite-charge resin">${esc(F.nextTime)}</textarea></label>
+        <div class="f">What I was thinking${rtBox("l-thought",F.thought,(F.fmt||{}).thought,{rows:2,ph:"e.g. Thought a negative protein sticks to a negative resin"})}</div>
+        <div class="f">How to tell next time${rtBox("l-next",F.nextTime,(F.fmt||{}).nextTime,{rows:2,ph:"e.g. First compare pH and pI to get net charge, then pick the opposite-charge resin"})}</div>
       </div></details>
     ${picsField(F.imgs)}
     ${editing?"":`<details id="l-rt" ${full?"open":""}><summary>Retest question</summary>
@@ -652,7 +747,7 @@ function vLog(v){
     <div class="row"><button class="btn primary big" id="l-save">${editing?"Save changes":"Save"}</button>${editing?`<button class="btn" id="l-cancel">Cancel</button>`:`<button class="btn" id="l-clear">Clear</button>`}</div>
   </div>${editing?"":sciLogList()}`;
   if(!F.subject&&recentSubj&&!editing){} // keep explicit choice
-  const bindIn=(sel,key)=>{const el=$(sel);if(el)el.oninput=e=>F[key]=e.target.value;};
+  const bindIn=(sel,key)=>{const el=$(sel);if(el)el.oninput=e=>{F[key]=e.target.value;if(e.target._rt)(F.fmt=F.fmt||{})[key]=e.target.fmt;};};
   bindIn("#l-thought","thought");bindIn("#l-next","nextTime");bindIn("#l-rq","rq");bindIn("#l-ra","ra");
   $("#l-src").onchange=e=>F.source=e.target.value;
   const autoOut=()=>{if(F.outManual)return;F.outline=matchOutline(F.topic,F.subject);$("#l-out").value=F.outline;};
@@ -684,7 +779,7 @@ function sciLogList(){
   return `<section class="panel stack" style="margin-top:16px"><div class="sec-title"><h2>Logged questions</h2>
     <div class="seg" id="lf">${[["all",`All (${all.length})`],["practice",`Practice (${all.length-nfl})`],["fl",`Full length (${nfl})`]].map(([k,l])=>`<button type="button" data-lf="${k}" aria-pressed="${logFilter===k}">${l}</button>`).join("")}</div></div>
     ${list.length?`<ul class="list">${list.slice(0,40).map(i=>`<li><div class="main"><button class="btn link" data-topic="${i.topicId}" style="font-weight:700;text-align:left">${esc(tname(i.topicId))}</button>
-      <div class="muted" style="font-size:.82rem">${shortD(i.doneDate)} · ${esc(i.subject)} · ${i.result==="wrong"?"wrong":"guessed"}${(i.reasons||[]).length?" · "+i.reasons.map(r=>REASONS[r]).join(", "):""}</div>${i.thought?`<div class="sub">${esc(i.thought)}</div>`:""}${thumbs(i.imgs,true)}</div>
+      <div class="muted" style="font-size:.82rem">${shortD(i.doneDate)} · ${esc(i.subject)} · ${i.result==="wrong"?"wrong":"guessed"}${(i.reasons||[]).length?" · "+i.reasons.map(r=>REASONS[r]).join(", "):""}</div>${i.thought?`<div class="sub">${rtx(i,"thought")}</div>`:""}${thumbs(i.imgs,true)}</div>
       <div class="stack tight" style="align-items:flex-end">${i.flId?`<button class="status acc" data-flid="${i.flId}" style="border:0;cursor:pointer">Full length · ${esc(i.source)}${i.qn?" Q"+esc(i.qn):""}</button>`:i.source?`<span class="status plain">${esc(i.source)}</span>`:""}<button class="btn small" data-edit="${i.id}">Edit</button></div></li>`).join("")}</ul>${list.length>40?`<p class="muted">Showing 40 of ${list.length}. See Records for all.</p>`:""}`:`<p class="muted">Nothing logged yet.</p>`}
   </section>`;
 }
@@ -704,9 +799,10 @@ function saveItem(editing){
   if((F.rq.trim()&&!F.ra.trim())||(!F.rq.trim()&&F.ra.trim())) return toast("A retest needs both a question and an answer.");
   if(S.sample&&!editing) leaveSample();
   const topicId=findOrCreateTopic(F.topic,F.subject,F.outline,F.outManual); const t=todayS();
-  if(editing){Object.assign(editing,{subject:F.subject,topicId,result:F.result,source:F.source,reasons:F.reasons,thought:F.thought.trim(),nextTime:F.nextTime.trim(),imgs:F.imgs.slice(),updated:t});
+  if(editing){Object.assign(editing,{subject:F.subject,topicId,result:F.result,source:F.source,reasons:F.reasons,thought:F.thought.trim(),nextTime:F.nextTime.trim(),imgs:F.imgs.slice(),updated:t});setFmt(editing,"thought",(F.fmt||{}).thought);setFmt(editing,"nextTime",(F.fmt||{}).nextTime);
     save();F=null;toast("Record updated.");go("topic",topicId);return;}
   const it={id:uid(),subject:F.subject,topicId,result:F.result,source:F.source,reasons:F.reasons,thought:F.thought.trim(),nextTime:F.nextTime.trim(),imgs:F.imgs.slice(),doneDate:t,reviewDate:t,created:t,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[]};
+  setFmt(it,"thought",(F.fmt||{}).thought);setFmt(it,"nextTime",(F.fmt||{}).nextTime);
   if(F.rq.trim()) addCard(it,F.rq,F.ra);
   S.items.push(it);save();F=null;
   toast(it.due?`Saved. First retest ${relDue(it.due)}.`:"Saved. Add a retest question any time to queue it.");
@@ -755,7 +851,7 @@ function vRetest(v){
       <div class="row"><button class="btn primary" id="r-submit">Submit answer</button><button class="btn" id="r-show">Show answer</button><button class="btn link" id="r-skip">Skip for now</button></div>`
     :`${R.answer?`<div class="stack tight"><span class="label">Your answer</span><div>${esc(R.answer)}</div></div>`:""}
       <div class="stack tight"><span class="label">Answer</span><div class="qcard" style="background:var(--yes-soft)">${esc(card.a)}</div></div>
-      ${it.nextTime?`<div class="why"><b>Your rule:</b> ${esc(it.nextTime)}</div>`:""}
+      ${it.nextTime?`<div class="why"><b>Your rule:</b> ${rtx(it,"nextTime")}</div>`:""}
       ${R.stage==="rate"?`<span class="label">How did you do?</span>
       <div class="rate"><button data-s="no">Couldn't<small>again in ${iv.no} day${iv.no>1?"s":""}</small></button><button data-s="partial">Partly<small>again in ${iv.partial} days</small></button><button data-s="yes">Got it<small>new question in ${iv.yes} days</small></button></div>`
       :`<div class="notice" style="margin:0"><span>${R.last.needNew?`Saved as <b>${SELF[R.last.self]}</b>. Next check on ${fmtD(R.last.next)} needs a different question. Add one from the topic page.`:R.last.next?`Saved as <b>${SELF[R.last.self]}</b>. Next check: <b>${fmtD(R.last.next)}</b>.`:`Saved as <b>${SELF[R.last.self]}</b>. Counts as verified. No more checks scheduled.`}</span></div>
@@ -826,7 +922,7 @@ function itemCard(it,open){
   const status=it.cards.length&&it.due&&!it.needsNewQ?`<span class="status acc">Card check ${relDue(it.due)}</span>`:"";
   return `<div class="panel stack">
     <div class="sec-title"><div><b>${resultLabel(it.result)}</b> <span class="muted">· ${esc(srcLabel(it)||"no source")} · done ${shortD(it.doneDate)} · reviewed ${shortD(it.reviewDate)}</span></div>${status}</div>
-    <dl class="kv">${(it.reasons||[]).length?`<dt>Why</dt><dd>${it.reasons.map(r=>REASONS[r]).join(", ")}</dd>`:""}${it.thought?`<dt>I thought</dt><dd>${esc(it.thought)}</dd>`:""}${it.nextTime?`<dt>Next time</dt><dd>${esc(it.nextTime)}</dd>`:""}${it.review?`<dt>What I missed</dt><dd>${esc(it.review)}</dd>`:""}</dl>${thumbs(it.imgs)}
+    <dl class="kv">${(it.reasons||[]).length?`<dt>Why</dt><dd>${it.reasons.map(r=>REASONS[r]).join(", ")}</dd>`:""}${it.thought?`<dt>I thought</dt><dd>${rtx(it,"thought")}</dd>`:""}${it.nextTime?`<dt>Next time</dt><dd>${rtx(it,"nextTime")}</dd>`:""}${it.review?`<dt>What I missed</dt><dd>${rtx(it,"review")}</dd>`:""}</dl>${thumbs(it.imgs)}
     ${it.cards.length||it.attempts.length?`<details><summary>Retest history (${it.attempts.length})</summary><div class="stack" style="margin-top:8px">
       ${it.cards.map((c,i)=>`<div class="qcard"><span class="label">Q${i+1}${i===it.cardIdx&&!it.needsNewQ?" · current":""}</span><br>${esc(c.q)}<br><span class="muted">Answer: ${esc(c.a)}</span></div>`).join("")}
       ${it.attempts.length?`<div class="tablewrap"><table><thead><tr><th>Retest date</th><th>Result</th><th>Next due</th></tr></thead><tbody>${it.attempts.map(a=>`<tr><td class="num">${shortD(a.date)}</td><td><span class="status ${SELF_CLS[a.self]}">${a.newq?"Missed a new question":SELF[a.self]}</span></td><td class="num">${a.next?shortD(a.next):"—"}</td></tr>`).join("")}</tbody></table></div>`:""}</div></details>`:""}
@@ -966,8 +1062,8 @@ function passageList(list){
   return `<ul class="list">${list.map(p=>{const qs=S.cq.filter(q=>q.passageId===p.id);return `<li><div class="main">
     <b>${esc(p.title||p.disc+" passage")}</b> ${p.readingOnly?`<span class="status plain">Reading only</span>`:""}
     <div class="muted" style="font-size:.82rem">${shortD(p.date)} · ${esc(p.source)} · ${esc(p.disc)}${(p.styles||[]).length?` · ${esc(p.styles.join(", "))}`:""}${p.minutes?` · ${p.minutes} min`:""}${p.outOf?` · <b class="num">${p.score}/${p.outOf}</b>`:""}${p.url?` · <a href="${esc(p.url)}" target="_blank" rel="noopener">link</a>`:""}${p.text?" · text saved":""}</div>
-    ${(p.snags||[]).length?`<div style="font-size:.84rem">Stuck: ${esc(p.snags.join("; "))}</div>`:""}${p.notes?`<div class="sub" style="font-size:.84rem">${esc(p.notes)}</div>`:""}
-    ${qs.map(q=>`<div style="font-size:.84rem;margin-top:4px">• <b>${esc(q.qtype)}</b> (${q.result==="wrong"?"wrong":"guessed"}): ${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"no trap tagged")}${q.lure?` <span class="muted">— ${esc(q.lure)}</span>`:""} <button class="btn link" data-cqedit="${q.id}">edit</button></div>`).join("")}
+    ${(p.snags||[]).length?`<div style="font-size:.84rem">Stuck: ${esc(p.snags.join("; "))}</div>`:""}${p.notes?`<div class="sub" style="font-size:.84rem">${rtx(p,"notes")}</div>`:""}
+    ${qs.map(q=>`<div style="font-size:.84rem;margin-top:4px">• <b>${esc(q.qtype)}</b> (${q.result==="wrong"?"wrong":"guessed"}): ${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"no trap tagged")}${q.lure?` <span class="muted">— ${rtx(q,"lure")}</span>`:""} <button class="btn link" data-cqedit="${q.id}">edit</button></div>`).join("")}
     </div><div class="stack tight">${p.readingOnly?"":`<button class="btn small" data-padd="${p.id}">+ Question</button><button class="btn small" data-pbreak="${p.id}">Copy for analysis</button>`}<button class="btn small" data-pedit="${p.id}">Edit</button></div></li>`;}).join("")}</ul>`;
 }
 document.addEventListener("click",e=>{const c=e.target.closest("[data-cqedit]");if(c)go("logcars",{mode:"q",editId:c.dataset.cqedit});
@@ -1033,7 +1129,7 @@ function flInsights(){
     const later=vd&&fls.filter(f=>f.date>vd&&flMisses(f.id).length);if(later&&later.length&&c.nfl) out.push({t:`No misses on ${c.name} in ${later.length} exam${later.length>1?"s":""} since it was verified`,a:"Keep it in mixed practice.",k:"good"});});
   return out;
 }
-function insightList(L){return `<ol class="prio">${L.map((x,i)=>`<li><span class="pn num">${i+1}</span><div class="main"><div class="ptxt">${esc(x.t)}</div><div class="pa">${esc(x.a)}</div></div></li>`).join("")}</ol>`;}
+function insightList(L,noAct){return `<ol class="prio">${L.map((x,i)=>`<li><span class="pn num">${i+1}</span><div class="main"><div class="ptxt">${esc(x.t)}</div>${noAct?"":`<div class="pa">${esc(x.a)}</div>`}</div></li>`).join("")}</ol>`;}
 function vFL(v){
   const a=viewArg||{};
   if(a.id) return vFLDetail(v,a.id);
@@ -1048,7 +1144,7 @@ function vFL(v){
      ${SEC_ORDER.map(k=>`<div class="sc"><span class="small muted">${SEC_NAME[k]}</span><span class="num v">${lf.scores[k]||"—"}${dlt(+lf.scores[k]||null,pv&&(+pv.scores[k]||null))}</span></div>`).join("")}</div>
      ${pv?`<span class="muted small">Change vs ${esc(pv.name)}</span>`:""}</section>`:""}
    ${fls.length?`<section class="stack tight"><div class="sec-title"><h3 class="eyebrow">Score trend</h3><div class="seg" id="fl-tk">${[["T","Total"],...SEC_ORDER.map(k=>[k,SEC_NAME[k]])].map(([k,l])=>`<button type="button" data-k="${k}" aria-pressed="${flTrendK===k}">${l}</button>`).join("")}</div></div><div id="fl-trend" class="chart"></div></section>`:""}
-   ${L.length?`<section class="stack tight"><h3 class="eyebrow">What's limiting your score</h3>${insightList(L.slice(0,3))}${L.length>3?`<details><summary>More patterns (${L.length-3})</summary>${insightList(L.slice(3))}</details>`:""}</section>`
+   ${L.length?`<section class="stack tight"><h3 class="eyebrow">What's limiting your score</h3>${insightList(L.slice(0,3),1)}${L.length>3?`<details><summary>More patterns (${L.length-3})</summary>${insightList(L.slice(3),1)}</details>`:""}</section>`
      :fls.length?`<p class="muted small">Not enough exam data for patterns yet.</p>`:""}
    <section class="stack tight"><h3 class="eyebrow">Exam history</h3>
     ${fls.length?`<div class="tablewrap"><table class="hist"><thead><tr><th>Date</th><th>Exam</th>${SEC_ORDER.map(k=>`<th class="num">${SEC_NAME[k]}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>
@@ -1138,19 +1234,19 @@ function vFLForm(v,editId){
     <label class="f">Exam<select id="f-name">${FL_NAMES.map(n=>`<option ${n===f.name?"selected":""}>${n}</option>`).join("")}${FL_NAMES.includes(f.name)?"":`<option selected>${esc(f.name)}</option>`}</select></label>
     <label class="f" style="max-width:220px">Date<input type="date" id="f-date" value="${esc(f.date||todayS())}"></label>
     <div class="fields">${SEC_ORDER.map(k=>`<label class="f">${SEC_NAME[k]}<input type="number" min="118" max="132" id="f-${k}" value="${esc(f.scores[k]||"")}" placeholder="118–132"></label>`).join("")}</div>
-    <label class="f">Notes<textarea id="f-notes" placeholder="e.g. tired by P/S, guessed last CARS passage">${esc(f.notes||"")}</textarea></label>
+    <div class="f">Notes${rtBox("f-notes",f.notes||"",(f.fmt||{}).notes,{rows:2,ph:"e.g. tired by P/S, guessed last CARS passage"})}</div>
     <div class="row"><button class="btn primary" id="f-save">${ed?"Save":"Save and add missed questions"}</button><button class="btn" id="f-cancel">Cancel</button>${ed?`<button class="btn danger" id="f-del">Delete…</button><button class="btn danger" id="f-del2" hidden>Delete exam and its missed questions</button>`:""}</div></div>`;
   $("#f-cancel").onclick=()=>go("fl",ed?{id:ed.id}:null);
   $("#f-save").onclick=()=>{
     const sc={};for(const k of SEC_ORDER){const x=$("#f-"+k).value;if(x&&(+x<118||+x>132))return toast(`${SEC_NAME[k]} score should be 118–132.`);sc[k]=x?+x:"";}
     if(S.sample&&!ed)leaveSample(); S.fls=S.fls||[];
-    const rec=Object.assign(ed||{id:uid(),date:todayS()},{name:$("#f-name").value,date:$("#f-date").value||(ed&&ed.date)||todayS(),scores:sc,notes:$("#f-notes").value.trim()});
+    const rec=Object.assign(ed||{id:uid(),date:todayS()},{name:$("#f-name").value,date:$("#f-date").value||(ed&&ed.date)||todayS(),scores:sc,notes:$("#f-notes").value.trim()});setFmt(rec,"notes",$("#f-notes").fmt);
     if(!ed)S.fls.push(rec); S.items.filter(i=>i.flId===rec.id).forEach(i=>i.source=rec.name); save(); toast("Saved."); go("fl",{id:rec.id});
   };
   if(ed){$("#f-del").onclick=()=>{$("#f-del").hidden=true;$("#f-del2").hidden=false;};
     $("#f-del2").onclick=()=>{S.fls=S.fls.filter(x=>x.id!==ed.id);S.items=S.items.filter(i=>i.flId!==ed.id);S.cq=S.cq.filter(q=>q.flId!==ed.id);save();toast("Deleted.");go("fl");};}
 }
-let FM={sec:"CP",subject:"",topic:"",outline:"",outManual:false,result:"wrong",reasons:[],note:"",qn:"",disc:"",qtype:"",traps:[]};
+let FM={sec:"CP",subject:"",topic:"",outline:"",outManual:false,result:"wrong",reasons:[],note:"",fmt:"",qn:"",disc:"",qtype:"",traps:[]};
 let IMP=null;
 function impPrompt(f){return `I'm reviewing my MCAT full-length exam (${f.name}). I'm attaching screenshots of the review screens. For every question you can see, output one JSON object. Reply with only one JSON array in a code block.
 
@@ -1317,8 +1413,8 @@ function vFLDetail(v,id){
       <div class="scores"><div class="sc big"><span class="small muted">Total</span><span class="num v">${flTotal(f)??"—"}${dlt(flTotal(f),pv&&flTotal(pv))}</span></div>${SEC_ORDER.map(k=>`<div class="sc"><span class="small muted">${SEC_NAME[k]}</span><span class="num v">${f.scores[k]||"—"}${dlt(+f.scores[k]||null,pv&&(+pv.scores[k]||null))}</span><span class="small muted">${ms.filter(m=>m.sec===k).length} missed</span></div>`).join("")}</div>
       <span class="muted small">${pv?`Change vs ${esc(pv.name)} (${shortD(pv.date)}).`:`No earlier ${isAAMC(f)?"AAMC":provOf(f.name)} exam to compare with.`}</span>
       <div class="row"><button class="btn primary" data-tabq>Log a wrong question</button><button class="btn" data-tabq>Review wrong questions</button></div>
-      ${B.length?`<section class="stack tight"><h3 class="eyebrow">Bottlenecks</h3>${insightList(B)}</section>`:`<p class="muted small">${ms.length?"No clear bottleneck yet.":"Import this exam's review page to find bottlenecks."}</p>`}
-      ${f.notes?`<div class="sub">${esc(f.notes)}</div>`:""}
+      ${B.length?`<section class="stack tight"><h3 class="eyebrow">Bottlenecks</h3>${insightList(B,1)}</section>`:`<p class="muted small">${ms.length?"No clear bottleneck yet.":"Import this exam's review page to find bottlenecks."}</p>`}
+      ${f.notes?`<div class="sub">${rtx(f,"notes")}</div>`:""}
     </div>`;
   } else if(tab==="s"){
     body.innerHTML=`<div class="stack" style="gap:20px">${SEC_ORDER.map(k=>{const st=flSecStats(f,k);
@@ -1326,7 +1422,7 @@ function vFLDetail(v,id){
       return `<section class="stack tight"><div class="sec-title"><h3 class="sechead">${SEC_NAME[k]} <span>· ${f.scores[k]||"score unknown"}</span></h3><span class="muted small">${st.ms.length} missed${st.avgT!=null?` · avg ${mmss(st.avgT)} on missed`:""}</span></div>
         ${st.ms.length?`<ul class="list">${st.cats.slice(0,4).map(([c,n])=>`<li><span>${esc(c)}</span><span class="num muted">${n}</span></li>`).join("")}</ul>
         <div class="small">${k==="CARS"?(st.ec.length?`Traps: ${st.ec.slice(0,3).map(([t,n])=>`${esc(CARS_TRAPS[t]||t)} ${n}`).join(", ")}`:""):(conf?`Reviewed causes: ${st.ec.map(([e,n])=>`${ERR[e]} ${n}`).join(", ")}`:"")}${st.unrev?`${conf?" · ":""}<span class="muted">${st.unrev} not reviewed</span>`:""}</div>
-        ${k!=="CARS"&&conf>=3?`<div class="pa">${cn/conf>=.6?"Mostly content gaps: review content before doing more questions.":cn/conf<=.4?"Mostly reasoning and execution errors: practice with passages, not flashcards.":"A mix of content and reasoning errors."}</div>`:""}`:`<p class="muted small">No missed questions recorded.</p>`}
+        ${k!=="CARS"&&conf>=3?`<div class="small muted">${cn/conf>=.6?"Mostly content gaps.":cn/conf<=.4?"Mostly reasoning and execution errors.":"A mix of content and reasoning errors."}</div>`:""}`:`<p class="muted small">No missed questions recorded.</p>`}
         ${k==="CARS"?`${cpChart(f)}<details${(f.carsP||[]).some(cpDone)?"":" open"}><summary>${(f.carsP||[]).some(cpDone)?"Edit passages":"Passages"}</summary><div class="stack" style="margin-top:8px">
           <div class="tablewrap"><table id="fl-cp"><thead><tr><th>#</th><th>Questions</th><th>Wrong</th><th>Correct</th><th>Reading time</th><th>Category</th><th></th></tr></thead><tbody>
           ${(f.carsP=f.carsP?f.carsP:Array.from({length:9},()=>({qs:"",wrong:"",disc:""}))).map((r,i)=>`<tr><td class="num"><b>${i+1}</b></td>
@@ -1380,7 +1476,7 @@ function vFLQuestions(body,f){
       const cur=m.kind==="sci"?(p.err??errOf(r)):(p.trap??((r.traps||[])[0]||""));
       const done=!isUn(m);
       return `<div class="crow"><div class="qrow"><span class="main"><span>${done?`<span class="okmark" title="Reviewed" aria-label="Reviewed">✓</span>`:""}${r.qn?`<span class="muted num">Q${esc(r.qn)}</span> `:""}<b>${esc(m.kind==="sci"?tname(r.topicId):(r.qtype||"CARS question"))}</b> <span class="muted small">· ${SEC_ABBR[m.sec]}${m.kind==="sci"?(()=>{const t=topicById(r.topicId),o=t&&OUT[t.outline];return o?` · ${esc(o.code)} ${esc(o.cat)}`:"";})():(r.disc?" · "+esc(r.disc):"")}</span></span>
-        ${(()=>{const bits=[m.kind==="sci"&&(r.reasons||[]).length?(r.reasonBy==="claude"?"Claude: ":"")+esc(r.reasons.map(x=>REASONS[x]||x).join(", ")):"",m.kind==="cars"&&(r.traps||[]).length?(r.reasonBy==="claude"?"Claude: ":"")+"Trap: "+esc(r.traps.map(t=>CARS_TRAPS[t]).join(", ")):"",r.why?`<span class="muted">${esc(r.why)}</span>`:"",r.review?`<span style="color:var(--ink-2)">${esc(r.review)}</span>`:""].filter(Boolean);return bits.length?`<span class="pw">${bits.join(" · ")}</span>`:"";})()}${thumbs(r.imgs,true)}</span>
+        ${(()=>{const bits=[m.kind==="sci"&&(r.reasons||[]).length?(r.reasonBy==="claude"?"Claude: ":"")+esc(r.reasons.map(x=>REASONS[x]||x).join(", ")):"",m.kind==="cars"&&(r.traps||[]).length?(r.reasonBy==="claude"?"Claude: ":"")+"Trap: "+esc(r.traps.map(t=>CARS_TRAPS[t]).join(", ")):"",r.why?`<span class="muted">${esc(r.why)}</span>`:"",r.review?`<span style="color:var(--ink-2)">${rtx(r,"review")}</span>`:""].filter(Boolean);return bits.length?`<span class="pw">${bits.join(" · ")}</span>`:"";})()}${thumbs(r.imgs,true)}</span>
         <button class="btn small ${isUn(m)?"primary":""}" data-fmedit="${r.id}">${isUn(m)?"Review":"Edit"}</button></div></div>`;}).join("")}</div>`:`<p class="muted">${inSec.length?"No matches.":flMisses(id).length?`No missed ${SEC_NAME[FM.sec]} questions logged.`:"No missed questions yet. Import the review page below."}</p>`;};
   draw();
   bindNotesPanel(body,"fl:"+id,()=>flNoteEntries(f),items=>{const by=Object.fromEntries(items.map(x=>[x.id,x]));let n=0;
@@ -1405,10 +1501,10 @@ function vFLQuestions(body,f){
 }
 function fmLoad(f,rid){
   const it=S.items.find(i=>i.id===rid), q=S.cq.find(x=>x.id===rid);
-  if(it){const t=topicById(it.topicId);FM={sec:it.flSec||"CP",subject:it.subject||"",topic:t?t.name:"",outline:t?t.outline||"":"",outManual:true,result:it.result||"wrong",reasons:(it.reasons||[]).slice(),note:it.review||"",qn:it.qn||"",disc:"",qtype:"",traps:[],imgs:(it.imgs||[]).slice(),editId:rid};}
-  else if(q){FM={sec:"CARS",subject:"",topic:"",outline:"",outManual:false,result:q.result||"wrong",reasons:[],note:q.review||"",qn:q.qn||"",disc:q.disc||"",qtype:q.qtype||"",traps:(q.traps||[]).slice(),imgs:(q.imgs||[]).slice(),editId:rid};}
+  if(it){const t=topicById(it.topicId);FM={sec:it.flSec||"CP",subject:it.subject||"",topic:t?t.name:"",outline:t?t.outline||"":"",outManual:true,result:it.result||"wrong",reasons:(it.reasons||[]).slice(),note:it.review||"",fmt:(it.fmt||{}).review||"",qn:it.qn||"",disc:"",qtype:"",traps:[],imgs:(it.imgs||[]).slice(),editId:rid};}
+  else if(q){FM={sec:"CARS",subject:"",topic:"",outline:"",outManual:false,result:q.result||"wrong",reasons:[],note:q.review||"",fmt:(q.fmt||{}).review||"",qn:q.qn||"",disc:q.disc||"",qtype:q.qtype||"",traps:(q.traps||[]).slice(),imgs:(q.imgs||[]).slice(),editId:rid};}
 }
-const fmFresh=sec=>({sec:sec||"CP",subject:"",topic:"",outline:"",outManual:false,result:"wrong",reasons:[],note:"",qn:"",disc:"",qtype:"",traps:[],imgs:[]});
+const fmFresh=sec=>({sec:sec||"CP",subject:"",topic:"",outline:"",outManual:false,result:"wrong",reasons:[],note:"",fmt:"",qn:"",disc:"",qtype:"",traps:[],imgs:[]});
 function fmBody(f){const id=f.id;
     const el=$("#fm-body"), ed=FM.editId?(S.items.find(i=>i.id===FM.editId)||S.cq.find(x=>x.id===FM.editId)):null;
     if(FM.editId&&!ed) FM=fmFresh(FM.sec);
@@ -1423,7 +1519,7 @@ function fmBody(f){const id=f.id;
         <div class="stack tight"><span class="label req">Question type</span>${qtChips("data-k",FM.qtype,'data-grp="qtype"')}</div>
         <div class="stack tight"><span class="label">Result</span>${chips("result",[["wrong","Wrong"],["guess","Guessed right"]],FM.result)}</div>
         <div class="stack tight"><span class="label">Trap</span>${chips("traps",Object.entries(CARS_TRAPS),FM.traps,true)}</div>
-        <label class="f">What happened<input id="fm-note" value="${esc(FM.note)}" placeholder="e.g. picked the critic's view"></label>
+        <div class="f">What happened${rtBox("fm-note",FM.note,FM.fmt,{rows:2,ph:"e.g. picked the critic's view"})}</div>
         ${picsField(FM.imgs||[])}
         ${btns}</div>`;
     } else {
@@ -1435,7 +1531,7 @@ function fmBody(f){const id=f.id;
         <label class="f">Heatmap spot (AAMC category)${outlineSelect("fm-out",FM.outline)}</label>
         <div class="stack tight"><span class="label">Result</span>${chips("result",[["wrong","Wrong"],["guess","Guessed right"]],FM.result)}</div>
         <div class="stack tight"><span class="label">Why</span>${chips("reasons",Object.entries(REASONS),FM.reasons,true)}</div>
-        <label class="f">What I missed<input id="fm-note" value="${esc(FM.note)}" placeholder="e.g. forgot that pH > pI means negative charge"></label>
+        <div class="f">What I missed${rtBox("fm-note",FM.note,FM.fmt,{rows:2,ph:"e.g. forgot that pH > pI means negative charge"})}</div>
         ${picsField(FM.imgs||[])}
         ${btns}</div>`;
       const auto=()=>{if(FM.outManual)return;const ex=S.topics.find(t=>norm(t.name)===norm(FM.topic));FM.outline=ex&&ex.outline?ex.outline:matchOutline(FM.topic,FM.subject);$("#fm-out").value=FM.outline;};
@@ -1446,7 +1542,7 @@ function fmBody(f){const id=f.id;
     $("#fm-qn").oninput=e=>FM.qn=e.target.value.trim();
     $("#fm-qn").onchange=()=>{if(FM.editId||!FM.qn)return;const m=flMisses(id).find(m=>m.sec===FM.sec&&String(m.r.qn)===String(FM.qn));
       if(m){fmLoad(f,m.r.id);const q=FM.qn;render();toast(`Q${q} is already logged. Opened it so you can review it.`);}};
-    $("#fm-note").oninput=e=>FM.note=e.target.value;
+    $("#fm-note").oninput=e=>{FM.note=e.target.value;FM.fmt=e.target.fmt;};
     if(!el._pics){el._pics=1;bindPics(el,()=>FM.imgs||[],a=>FM.imgs=a);}
     const d=$("#fm-disc");if(d)d.onchange=e=>FM.disc=e.target.value;
     const cn=$("#fm-cancel");if(cn)cn.onclick=()=>{FM=fmFresh(FM.sec);render();};
@@ -1459,17 +1555,17 @@ function fmBody(f){const id=f.id;
     $("#fm-add").onclick=()=>{
       const t=todayS();
       if(FM.sec==="CARS"){ if(!FM.qtype)return toast("Pick the question type.");
-        if(ed){Object.assign(ed,{reasonBy:"",disc:FM.disc,qn:FM.qn,qtype:FM.qtype,result:FM.result,traps:FM.traps,review:FM.note.trim(),imgs:(FM.imgs||[]).slice()});}
-        else S.cq.push({id:uid(),flId:id,passageId:"",disc:FM.disc,qn:FM.qn,qtype:FM.qtype,result:FM.result,traps:FM.traps,evidence:"",lure:"",review:FM.note.trim(),imgs:(FM.imgs||[]).slice(),date:f.date});
+        if(ed){Object.assign(ed,{reasonBy:"",disc:FM.disc,qn:FM.qn,qtype:FM.qtype,result:FM.result,traps:FM.traps,review:FM.note.trim(),imgs:(FM.imgs||[]).slice()});setFmt(ed,"review",FM.fmt);}
+        else S.cq.push({id:uid(),flId:id,passageId:"",disc:FM.disc,qn:FM.qn,qtype:FM.qtype,result:FM.result,traps:FM.traps,evidence:"",lure:"",review:FM.note.trim(),imgs:(FM.imgs||[]).slice(),date:f.date,...(FM.fmt?{fmt:{review:FM.fmt}}:{})});
       } else { if(!FM.subject)return toast("Pick a subject.");if(!FM.topic.trim())return toast("Add the concept.");
         if(ed){const cur=topicById(ed.topicId);
           if(!cur||norm(cur.name)!==norm(FM.topic)) ed.topicId=findOrCreateTopic(FM.topic,FM.subject,FM.outline,true);
           else if((cur.outline||"")!==FM.outline){ if(S.items.some(i=>i!==ed&&i.topicId===cur.id)){const nt={id:uid(),name:cur.name,subject:FM.subject,created:t,outline:FM.outline};
               /* same name, different category: keep the other questions where they were */ nt.name=cur.name+(FM.outline&&OUT[FM.outline]?` (${OUT[FM.outline].code})`:"");if(norm(nt.name)===norm(cur.name))nt.name+=" ";
               ed.topicId=findOrCreateTopic(nt.name,FM.subject,FM.outline,true);} else cur.outline=FM.outline; }
-          Object.assign(ed,{reasonBy:"",flSec:FM.sec,qn:FM.qn,qref:FM.qn?"Q"+FM.qn:"",subject:FM.subject,result:FM.result,reasons:FM.reasons,review:FM.note.trim(),imgs:(FM.imgs||[]).slice()});}
+          Object.assign(ed,{reasonBy:"",flSec:FM.sec,qn:FM.qn,qref:FM.qn?"Q"+FM.qn:"",subject:FM.subject,result:FM.result,reasons:FM.reasons,review:FM.note.trim(),imgs:(FM.imgs||[]).slice()});setFmt(ed,"review",FM.fmt);}
         else{const tid=findOrCreateTopic(FM.topic,FM.subject,FM.outline,FM.outManual);
-          S.items.push({id:uid(),flId:id,flSec:FM.sec,qn:FM.qn,subject:FM.subject,topicId:tid,result:FM.result,source:f.name,qref:FM.qn?"Q"+FM.qn:"",reasons:FM.reasons,thought:"",review:FM.note.trim(),nextTime:"",imgs:(FM.imgs||[]).slice(),doneDate:f.date,reviewDate:t,created:t,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[]});}
+          S.items.push({id:uid(),flId:id,flSec:FM.sec,qn:FM.qn,subject:FM.subject,topicId:tid,result:FM.result,source:f.name,qref:FM.qn?"Q"+FM.qn:"",reasons:FM.reasons,thought:"",review:FM.note.trim(),...(FM.fmt?{fmt:{review:FM.fmt}}:{}),nextTime:"",imgs:(FM.imgs||[]).slice(),doneDate:f.date,reviewDate:t,created:t,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[]});}
       }
       const wasEdit=!!ed, qn=FM.qn;
       FM={...fmFresh(FM.sec),qn:!wasEdit&&qn&&/^\d+$/.test(qn)?String(+qn+1):""};
@@ -1513,7 +1609,7 @@ function vLogCars(v){
     <div class="stack tight"><span class="label">Where I got stuck</span><div class="chips" id="p-snags">${CARS_SNAGS.map(s=>`<button type="button" class="chip" data-sn="${esc(s)}" aria-pressed="${P.snags.includes(s)}">${esc(s)}</button>`).join("")}</div></div>
     <details ${P.text?"open":""}><summary>Paste the passage</summary><textarea id="p-text" style="margin-top:8px;min-height:140px" placeholder="Paste the full passage text">${esc(P.text||"")}</textarea></details>
     <label class="f">Sentences I didn't understand (one per line)<textarea id="p-hard">${esc(P.hardSentences||"")}</textarea></label>
-    <label class="f">${P.readingOnly?"Reading notes":"Notes"} (optional)<textarea id="p-notes" placeholder="e.g. The author argues against… Attitude words: 'naïvely', 'merely'">${esc(P.notes)}</textarea></label>
+    <div class="f">${P.readingOnly?"Reading notes":"Notes"} (optional)${rtBox("p-notes",P.notes,(P.fmt||{}).notes,{rows:2,ph:"e.g. The author argues against… Attitude words: 'naïvely', 'merely'"})}</div>
     <div class="row"><button class="btn primary" id="p-save">${ed?"Save changes":"Save passage"}</button><button class="btn" data-go="cars">Cancel</button>${ed?`<button class="btn danger" id="p-del">Delete…</button><button class="btn danger" id="p-del2" hidden>Delete passage and its questions</button>`:""}</div></div>`;
   bindCommon(v);
   $("#p-ro").onchange=e=>{$("#p-scorebox").hidden=e.target.checked;};
@@ -1528,7 +1624,7 @@ function vLogCars(v){
     if(!ro&&(sc!==""||of!=="")&&(of===""||sc===""||+sc>+of||+sc<0)) return toast("Score should look like 3 out of 6.");
     if(S.sample&&!ed) leaveSample();
     const rec=Object.assign(ed||{id:uid()},{date:ed?ed.date:todayS(),source:$("#p-src").value,title:$("#p-title").value.trim(),url:$("#p-url").value.trim(),disc:P.disc,styles:P.styles,readingOnly:ro,
-      minutes:ro?null:(+$("#p-min").value||null),score:ro||sc===""?null:+sc,outOf:ro||of===""?null:+of,snags:P.snags,notes:$("#p-notes").value.trim(),text:$("#p-text").value.trim(),hardSentences:$("#p-hard").value.trim()});
+      minutes:ro?null:(+$("#p-min").value||null),score:ro||sc===""?null:+sc,outOf:ro||of===""?null:+of,snags:P.snags,notes:$("#p-notes").value.trim(),text:$("#p-text").value.trim(),hardSentences:$("#p-hard").value.trim()});setFmt(rec,"notes",$("#p-notes").fmt);
     if(!ed)S.passages.push(rec); save();
     toast(ro?"Reading logged.":"Passage saved."); if(!ro&&!ed) go("logcars",{mode:"q",passageId:rec.id}); else go("cars");
   };
@@ -1543,8 +1639,8 @@ function vLogCQ(v,a){
     <div class="stack tight"><span class="label req">Question type</span>${qtChips("data-v",Q.qtype,'id="q-qt"')}</div>
     <div class="stack tight"><span class="label req">Result</span><div class="chips" id="q-res"><button type="button" class="chip" data-v="wrong" aria-pressed="${Q.result==="wrong"}">Wrong</button><button type="button" class="chip" data-v="guess" aria-pressed="${Q.result==="guess"}">Guessed right</button></div></div>
     <div class="stack tight"><span class="label">What tripped you (trap)</span><div class="chips" id="q-tr">${Object.entries(CARS_TRAPS).map(([k,l])=>`<button type="button" class="chip" data-v="${k}" aria-pressed="${Q.traps.includes(k)}">${l}</button>`).join("")}</div></div>
-    <label class="f">Text that supports the right answer (optional)<textarea id="q-ev" placeholder="e.g. Para 3: 'Some critics insist…' is the critics, not the author">${esc(Q.evidence)}</textarea></label>
-    <label class="f">Why the wrong choice pulled me in (optional)<textarea id="q-lure" placeholder="e.g. It reused words from the passage">${esc(Q.lure)}</textarea></label>
+    <div class="f">Text that supports the right answer (optional)${rtBox("q-ev",Q.evidence,(Q.fmt||{}).evidence,{rows:2,ph:"e.g. Para 3: 'Some critics insist…' is the critics, not the author"})}</div>
+    <div class="f">Why the wrong choice pulled me in (optional)${rtBox("q-lure",Q.lure,(Q.fmt||{}).lure,{rows:2,ph:"e.g. It reused words from the passage"})}</div>
     <div class="row"><button class="btn primary" id="q-save">${ed?"Save changes":"Save question"}</button>${ed?"":`<button class="btn" id="q-save2">Save and log another</button>`}<button class="btn" data-go="cars">Done</button>${ed?`<button class="btn danger" id="q-del">Delete</button>`:""}</div></div>`;
   bindCommon(v);
   const single=(sel,key)=>$(sel).onclick=e=>{const c=e.target.closest("[data-v]");if(!c)return;Q[key]=c.dataset.v;$(sel).querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===Q[key]));};
@@ -1554,7 +1650,7 @@ function vLogCQ(v,a){
     if(!Q.qtype)return toast("Pick the question type.");
     if(S.sample&&!ed)leaveSample();
     const pid=$("#q-p").value; const p=S.passages.find(x=>x.id===pid);
-    const rec=Object.assign(ed||{id:uid()},{passageId:pid,qtype:Q.qtype,result:Q.result,traps:Q.traps,evidence:$("#q-ev").value.trim(),lure:$("#q-lure").value.trim(),date:p?p.date:(Q.date||todayS())});
+    const rec=Object.assign(ed||{id:uid()},{passageId:pid,qtype:Q.qtype,result:Q.result,traps:Q.traps,evidence:$("#q-ev").value.trim(),lure:$("#q-lure").value.trim(),date:p?p.date:(Q.date||todayS())});setFmt(rec,"evidence",$("#q-ev").fmt);setFmt(rec,"lure",$("#q-lure").fmt);
     if(!ed)S.cq.push(rec);save();toast("Question saved.");
     if(again)go("logcars",{mode:"q",passageId:pid});else go("cars");
   };
@@ -1592,7 +1688,7 @@ function vWeekly(v){
   <section class="panel stack"><h3>2. Which CARS trap showed up in different passages?</h3>
     ${q2?`<div><b>${esc(CARS_TRAPS[q2.k])}</b><div class="sub" style="font-size:.85rem">In ${q2.np} passages: ${q2.qs.map(q=>{const p=cqPassage(q);return esc(`${q.qtype} (${p?(p.title||p.disc)+", "+shortD(p.date):shortD(q.date)})`);}).join("; ")}.</div></div><div class="qcard"><span class="label">Practice</span><br>${esc(TRAP_TASK[q2.k])}</div>`
     :`<p class="muted">No repeat yet (${cqW.length} question${cqW.length===1?"":"s"} from ${new Set(cqW.map(q=>q.passageId).filter(Boolean)).size} passage${new Set(cqW.map(q=>q.passageId).filter(Boolean)).size===1?"":"s"}).</p>
-      ${cqW.length?`<ul class="list">${cqW.map(q=>{const p=cqPassage(q);return `<li><div class="main"><b>${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"No trap tagged")}</b><div class="sub" style="font-size:.85rem">${esc(q.qtype)} · ${q.result==="wrong"?"wrong":"guessed"} · ${esc(p?(p.title||p.disc+" passage")+", "+(p.outOf?p.score+"/"+p.outOf+", ":"")+(p.minutes?p.minutes+" min, ":"")+shortD(p.date):shortD(q.date))}</div>${q.lure?`<div class="muted" style="font-size:.82rem">${esc(q.lure)}</div>`:""}</div><button class="btn small" data-cqedit="${q.id}">Open</button></li>`;}).join("")}</ul>`:""}`}</section>
+      ${cqW.length?`<ul class="list">${cqW.map(q=>{const p=cqPassage(q);return `<li><div class="main"><b>${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"No trap tagged")}</b><div class="sub" style="font-size:.85rem">${esc(q.qtype)} · ${q.result==="wrong"?"wrong":"guessed"} · ${esc(p?(p.title||p.disc+" passage")+", "+(p.outOf?p.score+"/"+p.outOf+", ":"")+(p.minutes?p.minutes+" min, ":"")+shortD(p.date):shortD(q.date))}</div>${q.lure?`<div class="muted" style="font-size:.82rem">${rtx(q,"lure")}</div>`:""}</div><button class="btn small" data-cqedit="${q.id}">Open</button></li>`;}).join("")}</ul>`:""}`}</section>
   <section class="panel stack"><h3>3. Which old weak spot did you get right on a new question?</h3>
     ${q3.length?`<ul class="list">${q3.map(w=>`<li><div class="main"><b>${esc(tname(w.topicId))}</b><div class="sub" style="font-size:.85rem">${esc(srcLabel(w)||"New question")} on ${shortD(w.date)}. Earlier misses: ${S.items.filter(i=>i.topicId===w.topicId).length}.${w.note?" "+esc(w.note):""}</div></div><span class="status yes">Fixed?</span></li>`).join("")}</ul>`
     :`<p class="muted">None this week.</p>`}</section>
@@ -1753,8 +1849,8 @@ function vHome(v){
      <div class="right"><div class="bignum2 num">${tot??"—"}${tg?`<span class="muted"> / ${tg}</span>`:""}</div><div class="muted small">${lf?`Latest full length${tg?" / target":""}`:"No full length yet"}${tg?"":` · <button class="btn link" data-go="settings">Set target</button>`}</div></div>
    </div>
    <section class="stack tight"><h3 class="eyebrow">Today</h3>
-     ${pr.length?`<ol class="prio">${pr.map((p,i)=>p.c?`<li><span class="pn num">${i+1}</span><div class="main"><button class="plink" data-concept="${esc(p.c.k)}">${esc(p.c.name)}${p.c.code?` <span class="code">${p.c.code}</span>`:""}</button><div class="pw">${esc(conceptWhy(p.c))}</div><div class="pa">${esc(conceptAction(p.c))}</div></div></li>`
-       :`<li><span class="pn num">${i+1}</span><div class="main"><button class="plink" data-go="cars">CARS · ${esc(SKILL_SHORT[p.cf.g])}</button><div class="pw">${Math.round(p.cf.share*100)}% of your CARS misses, ${Math.round(p.cf.test*100)}% of the test</div><div class="pa">${esc(p.cf.task)}</div></div></li>`).join("")}</ol>`
+     ${pr.length?`<ol class="prio">${pr.map((p,i)=>p.c?`<li><span class="pn num">${i+1}</span><div class="main"><button class="plink" data-concept="${esc(p.c.k)}">${esc(p.c.name)}${p.c.code?` <span class="code">${p.c.code}</span>`:""}</button><div class="pw">${esc(conceptWhy(p.c))}</div></div></li>`
+       :`<li><span class="pn num">${i+1}</span><div class="main"><button class="plink" data-go="cars">CARS · ${esc(SKILL_SHORT[p.cf.g])}</button><div class="pw">${Math.round(p.cf.share*100)}% of your CARS misses, ${Math.round(p.cf.test*100)}% of the test</div></div></li>`).join("")}</ol>`
      :`<p class="muted">${all.length?`Nothing weak to review today.${(()=>{const nx=S.items.filter(i=>i.due&&i.due>todayS()).map(i=>i.due).sort()[0];return nx?` Next retest ${relDue(nx)}.`:"";})()}`:"Log a practice session or import a full length to get priorities."}</p>`}
    </section>
    <div class="lines">
@@ -1780,17 +1876,17 @@ function bestOutline(text,secs){
    A line that starts with a question number ("Q12", "#12", "12.", "12)", "12 -", "Question 12:", "12 forgot...")
    starts a new entry; the lines under it belong to that entry. Notes without numbers: one entry per line. */
 const QN_RE=/^\s*(?:[-*•]\s*)?(?:(?:q(?:uestion)?|#|no\.?)\s*(\d{1,3})\b\s*[.:)\]\-–—,]?|(\d{1,3})\s*[.:)\]\-–—](?!\d)|(\d{1,3})\s+(?!(?:answers?|choices?|options?|times?|questions?|passages?|min(?:ute)?s?|sec(?:ond)?s?|hours?|of|or|and|more|steps?|mol|moles|g|kg|mg|ml|l|kj|j|m|s|cm|nm|atm|k|percent|%|days?|weeks?)\b)(?=[a-z"'(]))\s*/i;
-function splitEntries(text){
-  const out=[];let cur=null;
-  String(text||"").replace(/\r/g,"").split("\n").forEach(raw=>{
-    const l=raw.trim();if(!l){cur=null;return;}
-    const m=l.match(QN_RE);
-    if(m){cur={qn:m[1]||m[2]||m[3],text:l.slice(m[0].length).trim()};out.push(cur);return;}
-    const body=l.replace(/^[-*•]\s*/,"");
-    if(cur&&cur.qn)cur.text+=(cur.text?(/[.!?;:]$/.test(cur.text)?" ":". "):"")+body;
-    else{cur=null;out.push({qn:"",text:body});}
+function splitEntries(text,fmt){
+  const R=rtChars(text,fmt), out=[];let cur=null,off=0;
+  R.t.split("\n").forEach(lt=>{
+    const l=segTrim(segSl(R,off,off+lt.length));off+=lt.length+1;if(!l.t){cur=null;return;}
+    const m=l.t.match(QN_RE);
+    if(m){cur={qn:m[1]||m[2]||m[3],x:segTrim(segSl(l,m[0].length))};out.push(cur);return;}
+    const bm=l.t.match(/^[-*•]\s*/), body=segSl(l,bm?bm[0].length:0);
+    if(cur&&cur.qn)cur.x=segCat(segCat(cur.x,segPl(cur.x.t?(/[.!?;:]$/.test(cur.x.t)?" ":". "):"")),body);
+    else{cur=null;out.push({qn:"",x:body});}
   });
-  return out.map(e=>({qn:e.qn,text:e.text.replace(/\s+/g," ").trim()})).filter(e=>e.text.length>2||e.qn);
+  return out.map(e=>{const x=segSquash(e.x);return {qn:e.qn,text:x.t,html:rtSegHTML(x)};}).filter(e=>e.text.length>2||e.qn);
 }
 /* Mistake reason. Each cue adds points to one category; the highest total wins.
    Strong cues (3) are phrases that name the cause; weak cues (1) only hint at it. */
@@ -1828,12 +1924,12 @@ const cleanConcept=s=>{let t=String(s).replace(/[’‘]/g,"'").replace(/\s+/g,"
   return t.split(/\s+/).slice(0,9).join(" ").replace(/[.?!,;:]+$/,"").trim();};
 const CARS_QT_KW=[[/main idea|main point|central (idea|thesis|claim)|thesis|summar|primary purpose/i,"Main idea"],[/\bimpl(y|ies|ied|icit)|infer|deduc|\bassume|must be true|suggests?\b/i,"Inference"],[/tone|attitude|author.{0,25}\b(think|feel|believe|view|opinion)|opinion/i,"Author's attitude"],[/purpose of|function of|why the author (mention|include|cite|use)|in order to/i,"Paragraph function"],[/structure of the argument|argument structure|how the author (builds|structures)/i,"Argument structure"],[/\bmean(ing|s)? (of|by)\b|what .{0,25}\bmeans?\b|word choice|\bphrase\b|\bterm\b|in context/i,"Meaning in context"],[/support(s|ed)? (the|a|his|her|their)? ?(claim|argument)|evidence for|evaluat/i,"Support for a claim"],[/strength|weaken|challenge|undermin|counter/i,"Strengthen / weaken"],[/analog|most similar|similar to/i,"Analogy"],[/appl(y|ied|ication)|new situation|scenario|would the author|predict/i,"Application"],[/detail|paraphras|according to the passage|stated/i,"Detail"]];
 const CARS_TRAP_KW=[[/extreme|too strong|always|never|absolute|all\b|none\b/i,"extreme"],[/scope|beyond|outside|too broad|not in the passage|brought in|outside knowledge|my own (opinion|knowledge|view)/i,"scope"],[/who said|whose view|critic|attribut|author'?s view|not the author|someone else'?s|opposing view/i,"attrib"],[/too narrow|only one paragraph|just a detail|detail.{0,20}main/i,"detail"],[/missed the (word )?"?(not|except|least)"?|\bexcept\b|\bleast\b|qualif|negat/i,"qualifier"],[/true but|true statement|technically true|true,? but/i,"wrongq"]];
-function extractGaps(text,sec){
-  return splitEntries(text).map(({qn,text:s})=>{
-    const label=qn?`Q${qn}${s?" · "+s:""}`:s;
+function extractGaps(text,sec,fmt){
+  return splitEntries(text,fmt).map(({qn,text:s,html})=>{
+    const label=qn?`Q${qn}${s?" · "+s:""}`:s, fx={nh:html,th:html?(qn?`Q${qn} · ${html}`:html):""};
     const err=classifyErr(s);
-    if(sec==="CARS"){const qt=(CARS_QT_KW.find(([r])=>r.test(s))||[0,""])[1];return {kind:"cars",text:label,note:s,qn,err,qtype:qt,traps:CARS_TRAP_KW.filter(([r])=>r.test(s)).map(x=>x[1]),on:true};}
-    return {kind:"sci",text:label,note:s,qn,...topicMatch(cleanConcept(s)||s,s,sec),err,on:true};
+    if(sec==="CARS"){const qt=(CARS_QT_KW.find(([r])=>r.test(s))||[0,""])[1];return {kind:"cars",text:label,note:s,...fx,qn,err,qtype:qt,traps:CARS_TRAP_KW.filter(([r])=>r.test(s)).map(x=>x[1]),on:true};}
+    return {kind:"sci",text:label,note:s,...fx,qn,...topicMatch(cleanConcept(s)||s,s,sec),err,on:true};
   });
 }
 /* Concept name -> existing topic or AAMC outline spot, subject, and how often it was missed before. */
@@ -1866,27 +1962,27 @@ function vPractice(v){
      <div class="stack tight"><span class="label">Source</span>${chipRow("ps-src",["UWorld","AAMC","Kaplan","Other"].map(x=>[x,x]),PD.source)}</div>
      <div class="stack tight"><span class="label">Section</span>${chipRow("ps-sec",Object.entries(SEC_LABEL),PD.sec)}</div>
      <div class="fields"><label class="f">Date<input id="ps-date" type="date" value="${esc(PD.date||todayS())}" max="${todayS()}"></label><label class="f">Questions<input id="ps-total" type="number" min="1" inputmode="numeric" value="${esc(PD.total)}"></label><label class="f">Correct<input id="ps-correct" type="number" min="0" inputmode="numeric" value="${esc(PD.correct)}"></label></div>
-     <label class="f">Mistakes and confusion<textarea id="ps-notes" rows="5" placeholder="One per line, for example:&#10;forgot competitive inhibitors raise Km&#10;mixed up Ka and Kb in a buffer calculation&#10;misread the y-axis on the enzyme graph">${esc(PD.notes)}</textarea></label>
+     <div class="f">Mistakes and confusion${rtBox("ps-notes",PD.notes,PD.notesFmt,{rows:5,ph:"One per line, for example:\nforgot competitive inhibitors raise Km\nmixed up Ka and Kb in a buffer calculation\nmisread the y-axis on the enzyme graph"})}</div>
      <details><summary>Paste an analysis page</summary><textarea id="ps-paste" rows="4" style="margin-top:8px" placeholder="Paste a Kaplan review table here">${esc(PD.paste)}</textarea></details>
      <div class="row"><button class="btn primary" id="ps-go">Analyze</button><button class="btn link" data-go="log">Log one question</button></div>
    </section>
-   ${ss.length?`<section class="stack tight"><h3 class="eyebrow">Recent sessions</h3><ul class="list">${ss.slice(0,6).map(s=>`<li><div class="main">${s.notes||s.paste?`<details><summary style="font-weight:400;color:var(--ink)">${shortD(s.date)} · ${esc(s.source)} · ${esc(SEC_LABEL[s.sec]||s.sec)}</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(s.notes||"")}${s.paste?`<span class="muted">${s.notes?"\n":""}+ pasted analysis saved</span>`:""}</div></details>`:`${shortD(s.date)} · ${esc(s.source)} · ${esc(SEC_LABEL[s.sec]||s.sec)}`}</div><span class="num muted small">${s.total?`${s.correct??"—"}/${s.total}${s.correct!=null?` · ${Math.round(s.correct/s.total*100)}%`:""}`:""}${(s.gapIds||[]).length?` · ${s.gapIds.length} gap${s.gapIds.length>1?"s":""}`:""}</span></li>`).join("")}</ul></section>`:""}
+   ${ss.length?`<section class="stack tight"><h3 class="eyebrow">Recent sessions</h3><ul class="list">${ss.slice(0,6).map(s=>`<li><div class="main">${s.notes||s.paste?`<details><summary style="font-weight:400;color:var(--ink)">${shortD(s.date)} · ${esc(s.source)} · ${esc(SEC_LABEL[s.sec]||s.sec)}</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${rtx(s,"notes")}${s.paste?`<span class="muted">${s.notes?"\n":""}+ pasted analysis saved</span>`:""}</div></details>`:`${shortD(s.date)} · ${esc(s.source)} · ${esc(SEC_LABEL[s.sec]||s.sec)}`}</div><span class="num muted small">${s.total?`${s.correct??"—"}/${s.total}${s.correct!=null?` · ${Math.round(s.correct/s.total*100)}%`:""}`:""}${(s.gapIds||[]).length?` · ${s.gapIds.length} gap${s.gapIds.length>1?"s":""}`:""}</span></li>`).join("")}</ul></section>`:""}
   </div>`;
   bindCommon(v);
   const single=(id,key)=>$("#"+id).onclick=e=>{const c=e.target.closest("[data-v]");if(!c)return;PD[key]=c.dataset.v;$("#"+id).querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===PD[key]));};
   single("ps-src","source");single("ps-sec","sec");
   $("#ps-go").onclick=()=>{
-    PD.date=$("#ps-date").value||todayS();PD.total=$("#ps-total").value;PD.correct=$("#ps-correct").value;PD.notes=$("#ps-notes").value;PD.paste=$("#ps-paste").value;
+    PD.date=$("#ps-date").value||todayS();PD.total=$("#ps-total").value;PD.correct=$("#ps-correct").value;PD.notes=$("#ps-notes").value;PD.notesFmt=$("#ps-notes").fmt;PD.paste=$("#ps-paste").value;
     if(!PD.sec) return toast("Pick a section.");
     if(PD.total&&PD.correct&&+PD.correct>+PD.total) return toast("Correct can't be more than questions.");
-    let gaps=extractGaps(PD.notes,PD.sec);
+    let gaps=extractGaps(PD.notes,PD.sec,PD.notesFmt);
     if(/^\s*Question\s+\d+\s*$/im.test(PD.paste)){const kr=kapParse(PD.paste);
       if(!PD.total){PD.total=String(kr.length);PD.correct=String(kr.filter(r=>r.result==="correct").length);}
       // a note that starts with the same question number is merged into that row: the row gives the topic, the note gives the reason
       const byQ={};gaps.forEach(g=>{if(g.qn&&!byQ[g.qn])byQ[g.qn]=g;});const used=new Set(),kg=[];
       kr.filter(r=>r.result==="wrong").forEach(r=>{const n=byQ[r.q],note=n?n.text.replace(/^Q\d+\s*(·\s*)?/,""):"";if(n)used.add(n);
-        if(r.sec==="CARS") kg.push({kind:"cars",kap:true,note,text:`Q${r.q}${note?" · "+note:r.note?" · "+r.note:""}`,qn:r.q,err:note?classifyErr(note):"reasoning",qtype:r.qtype||(n&&n.qtype)||"",traps:note?CARS_TRAP_KW.filter(([x])=>x.test(note)).map(x=>x[1]):[],on:true});
-        else if(r.topic){const g=extractGaps(r.topic,r.sec)[0];if(g)kg.push({...g,kap:true,note,qn:r.q,text:`Q${r.q} · ${r.topic}${note?" · "+note:""}`,err:note?classifyErr(note):"unknown",subject:r.subject||g.subject});}});
+        if(r.sec==="CARS") kg.push({kind:"cars",kap:true,note,text:`Q${r.q}${note?" · "+note:r.note?" · "+r.note:""}`,th:note&&n.nh?`Q${r.q} · ${n.nh}`:"",qn:r.q,err:note?classifyErr(note):"reasoning",qtype:r.qtype||(n&&n.qtype)||"",traps:note?CARS_TRAP_KW.filter(([x])=>x.test(note)).map(x=>x[1]):[],on:true});
+        else if(r.topic){const g=extractGaps(r.topic,r.sec)[0];if(g)kg.push({...g,kap:true,note,qn:r.q,text:`Q${r.q} · ${r.topic}${note?" · "+note:""}`,th:note&&n.nh?`Q${r.q} · ${esc(r.topic)} · ${n.nh}`:"",err:note?classifyErr(note):"unknown",subject:r.subject||g.subject});}});
       gaps=kg.concat(gaps.filter(g=>!used.has(g)));
     } else if(PD.paste.trim()) gaps=gaps.concat(extractGaps(PD.paste,PD.sec));
     gaps.forEach(g=>g.action=gapAction(g));
@@ -1899,8 +1995,8 @@ function vPracticeConfirm(v){
   v.innerHTML=`<div class="panel stack">
    <div class="sec-title"><h2>Check and save</h2><span class="muted small num">${PD.date&&PD.date!==todayS()?shortD(PD.date)+" · ":""}${esc(PD.source)} · ${esc(SEC_LABEL[PD.sec])}${PD.total?` · ${PD.correct||0}/${PD.total}${pct!=null?` (${pct}%)`:""}`:""}</span></div>
    ${g.length?`<p class="muted small">${g.length} gap${g.length>1?"s":""} found. Untick anything that isn't a real gap.${g.some(x=>x.note&&!x.by)?" Reasons not read by Claude are a first guess from keywords.":""}</p>${notesPanel("pd",pdNoteEntries(),g.filter(x=>x.by).length)}<ul class="list gaps">${g.map((x,i)=>`<li><input type="checkbox" data-gon="${i}" ${x.on?"checked":""} aria-label="Keep this gap" style="margin-top:4px"><div class="main stack tight">
-      ${x.kind==="cars"?`<b>${esc(x.qtype||"CARS question")}${x.qtype&&skillOf(x.qtype)?` <span class="muted small">· ${esc(SKILL_SHORT[skillOf(x.qtype)])}</span>`:""}</b><span class="small muted">${esc(x.text)}</span>${(x.traps||[]).length?`<span class="small muted">Trap: ${esc(x.traps.map(t=>CARS_TRAPS[t]).join(", "))}</span>`:""}`
-        :`<input data-gt="${i}" value="${esc(x.topic)}" aria-label="Concept"><span class="small">${esc(x.text)}</span><span class="small muted">${esc(x.subject)}${x.outline?` · ${esc(OUT[x.outline].name)} <span class="code">${OUT[x.outline].code}</span>`:" · not matched to the outline"}</span>`}
+      ${x.kind==="cars"?`<b>${esc(x.qtype||"CARS question")}${x.qtype&&skillOf(x.qtype)?` <span class="muted small">· ${esc(SKILL_SHORT[skillOf(x.qtype)])}</span>`:""}</b><span class="small muted">${rtShow(x.text,x.th)}</span>${(x.traps||[]).length?`<span class="small muted">Trap: ${esc(x.traps.map(t=>CARS_TRAPS[t]).join(", "))}</span>`:""}`
+        :`<input data-gt="${i}" value="${esc(x.topic)}" aria-label="Concept"><span class="small">${rtShow(x.text,x.th)}</span><span class="small muted">${esc(x.subject)}${x.outline?` · ${esc(OUT[x.outline].name)} <span class="code">${OUT[x.outline].code}</span>`:" · not matched to the outline"}</span>`}
       ${x.why?`<span class="small"><b>Claude:</b> ${esc(x.why)}${x.also?` <span class="muted">(also ${esc(ERR[x.also].toLowerCase())})</span>`:""}</span>`:""}
       <div class="row">${x.seen?`<span class="status no">Seen ${x.seen}× before</span>`:""}<select data-ge="${i}" aria-label="Error type" style="width:auto">${Object.entries(ERR).map(([k,l])=>`<option value="${k}" ${x.err===k?"selected":""}>${l}</option>`).join("")}</select></div>
       <div class="pa">${esc(x.action)}</div></div></li>`).join("")}</ul>`:`<p class="muted">No gaps found in your notes. The session score is still saved.</p>`}
@@ -1915,11 +2011,11 @@ function vPracticeConfirm(v){
   $("#pc-save").onclick=()=>{
     leaveSample(); const sid=uid(), t=PD.date||todayS(), now=todayS(), ids=[];
     g.filter(x=>x.on).forEach(x=>{const id=uid();
-      if(x.kind==="cars"){S.cq.push({id,passageId:"",qtype:x.qtype||"",result:"wrong",traps:x.traps||[],evidence:"",lure:x.text,date:t,qn:x.qn||"",sessionId:sid,why:x.why||"",reasonBy:x.by||""});}
+      if(x.kind==="cars"){S.cq.push({id,passageId:"",qtype:x.qtype||"",result:"wrong",traps:x.traps||[],evidence:"",lure:x.text,date:t,qn:x.qn||"",sessionId:sid,why:x.why||"",reasonBy:x.by||"",...(x.th?{fmt:{lure:x.th}}:{})});}
       else{const tid=x.topicId&&norm(tname(x.topicId))===norm(x.topic)?x.topicId:findOrCreateTopic(x.topic,x.subject,x.outline||matchOutline(x.topic,x.subject),false);
-        S.items.push({id,subject:x.subject,topicId:tid,result:"wrong",source:PD.source,qref:x.qn?"Q"+x.qn:"",reasons:[ERR_REASON[x.err],x.also&&ERR_REASON[x.also]].filter(Boolean),why:x.why||"",reasonBy:x.by||"",thought:x.text,nextTime:"",doneDate:t,reviewDate:now,created:now,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[],sessionId:sid});}
+        S.items.push({id,subject:x.subject,topicId:tid,result:"wrong",source:PD.source,qref:x.qn?"Q"+x.qn:"",reasons:[ERR_REASON[x.err],x.also&&ERR_REASON[x.also]].filter(Boolean),why:x.why||"",reasonBy:x.by||"",thought:x.text,...(x.th?{fmt:{thought:x.th}}:{}),nextTime:"",doneDate:t,reviewDate:now,created:now,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[],sessionId:sid});}
       ids.push(id);});
-    (S.sessions=S.sessions||[]).push({id:sid,date:t,source:PD.source,sec:PD.sec,total:PD.total?+PD.total:null,correct:PD.correct!==""?+PD.correct:null,notes:PD.notes,paste:(PD.paste||"").slice(0,20000),gapIds:ids});
+    (S.sessions=S.sessions||[]).push({id:sid,date:t,source:PD.source,sec:PD.sec,total:PD.total?+PD.total:null,correct:PD.correct!==""?+PD.correct:null,notes:PD.notes,...(PD.notesFmt?{fmt:{notes:PD.notesFmt}}:{}),paste:(PD.paste||"").slice(0,20000),gapIds:ids});
     S.settings.lastSource=PD.source; save();
     PD={step:"done",source:PD.source,sec:PD.sec,total:PD.total,correct:PD.correct,gaps:g.filter(x=>x.on).map(x=>({...x,action:gapAction(x)}))};
     render(); window.scrollTo({top:0});
@@ -1980,11 +2076,11 @@ function conceptHistory(c){
 }
 function hubRow(c,open){
   const hist=conceptHistory(c);
-  return `<details class="crow" ${open?"open":""} data-ck="${esc(c.k)}"><summary><span class="main"><span><b>${esc(c.name)}</b>${c.code?` <span class="code">${c.code}</span>`:""} <span class="muted small">· ${esc(c.subject)}</span></span><span class="pw">${esc(conceptGap(c))}</span><span class="pa">${esc(conceptAction(c))}</span></span><span class="status ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span></summary>
+  return `<details class="crow" ${open?"open":""} data-ck="${esc(c.k)}"><summary><span class="main"><span><b>${esc(c.name)}</b>${c.code?` <span class="code">${c.code}</span>`:""} <span class="muted small">· ${esc(c.subject)}</span></span><span class="pw">${esc(conceptGap(c))}</span></span><span class="status ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span></summary>
    <div class="stack tight cbody">
     <span class="muted small">${esc(conceptWhy(c))}</span>
     <span class="label">Evidence</span>
-    <ul class="list">${c.items.slice().sort((a,b)=>(a.doneDate||"")<(b.doneDate||"")?1:-1).map(i=>`<li><div class="main">${i.review?`<div>${esc(i.review)}</div>`:i.thought?`<div>${esc(i.thought)}</div>`:`<div>${esc(tname(i.topicId))}</div>`}<div class="muted small">${[shortD(i.doneDate),srcOfItem(i),evidOf(i)].filter(Boolean).map(esc).join(" · ")}</div></div><button class="btn link small" data-topic="${i.topicId}">Open</button></li>`).join("")}</ul>
+    <ul class="list">${c.items.slice().sort((a,b)=>(a.doneDate||"")<(b.doneDate||"")?1:-1).map(i=>`<li><div class="main">${i.review?`<div>${rtx(i,"review")}</div>`:i.thought?`<div>${rtx(i,"thought")}</div>`:`<div>${esc(tname(i.topicId))}</div>`}<div class="muted small">${[shortD(i.doneDate),srcOfItem(i),evidOf(i)].filter(Boolean).map(esc).join(" · ")}</div></div><button class="btn link small" data-topic="${i.topicId}">Open</button></li>`).join("")}</ul>
     ${hist.length?`<span class="label">Review and retests</span><ul class="list">${hist.map(x=>`<li><span>${esc(x.t)}</span><span class="muted small num">${shortD(x.d)}</span></li>`).join("")}</ul>`:""}
     ${c.status==="weak"?`<div class="row"><button class="btn small primary" data-rev="${esc(c.k)}">Mark reviewed</button><span class="muted small">after you've re-learned it</span></div>`:""}
     <span class="label">Retest</span>${retestBox(c.k)}
