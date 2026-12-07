@@ -1924,13 +1924,12 @@ const cleanConcept=s=>{let t=String(s).replace(/[’‘]/g,"'").replace(/\s+/g,"
   return t.split(/\s+/).slice(0,9).join(" ").replace(/[.?!,;:]+$/,"").trim();};
 const CARS_QT_KW=[[/main idea|main point|central (idea|thesis|claim)|thesis|summar|primary purpose/i,"Main idea"],[/\bimpl(y|ies|ied|icit)|infer|deduc|\bassume|must be true|suggests?\b/i,"Inference"],[/tone|attitude|author.{0,25}\b(think|feel|believe|view|opinion)|opinion/i,"Author's attitude"],[/purpose of|function of|why the author (mention|include|cite|use)|in order to/i,"Paragraph function"],[/structure of the argument|argument structure|how the author (builds|structures)/i,"Argument structure"],[/\bmean(ing|s)? (of|by)\b|what .{0,25}\bmeans?\b|word choice|\bphrase\b|\bterm\b|in context/i,"Meaning in context"],[/support(s|ed)? (the|a|his|her|their)? ?(claim|argument)|evidence for|evaluat/i,"Support for a claim"],[/strength|weaken|challenge|undermin|counter/i,"Strengthen / weaken"],[/analog|most similar|similar to/i,"Analogy"],[/appl(y|ied|ication)|new situation|scenario|would the author|predict/i,"Application"],[/detail|paraphras|according to the passage|stated/i,"Detail"]];
 const CARS_TRAP_KW=[[/extreme|too strong|always|never|absolute|all\b|none\b/i,"extreme"],[/scope|beyond|outside|too broad|not in the passage|brought in|outside knowledge|my own (opinion|knowledge|view)/i,"scope"],[/who said|whose view|critic|attribut|author'?s view|not the author|someone else'?s|opposing view/i,"attrib"],[/too narrow|only one paragraph|just a detail|detail.{0,20}main/i,"detail"],[/missed the (word )?"?(not|except|least)"?|\bexcept\b|\bleast\b|qualif|negat/i,"qualifier"],[/true but|true statement|technically true|true,? but/i,"wrongq"]];
-function extractGaps(text,sec,fmt){
-  return splitEntries(text,fmt).map(({qn,text:s,html})=>{
+function extractGaps(text,sec,fmt){return splitEntries(text,fmt).map(e=>gapFromEntry(e,sec));}
+function gapFromEntry({qn,text:s,html},sec){
     const label=qn?`Q${qn}${s?" · "+s:""}`:s, fx={nh:html,th:html?(qn?`Q${qn} · ${html}`:html):""};
     const err=classifyErr(s);
     if(sec==="CARS"){const qt=(CARS_QT_KW.find(([r])=>r.test(s))||[0,""])[1];return {kind:"cars",text:label,note:s,...fx,qn,err,qtype:qt,traps:CARS_TRAP_KW.filter(([r])=>r.test(s)).map(x=>x[1]),on:true};}
     return {kind:"sci",text:label,note:s,...fx,qn,...topicMatch(cleanConcept(s)||s,s,sec),err,on:true};
-  });
 }
 /* Concept name -> existing topic or AAMC outline spot, subject, and how often it was missed before. */
 const joinNon=x=>String(x||"").replace(/\b(non|un|anti|counter)[- ](?=[a-z])/gi,"$1");
@@ -1949,7 +1948,63 @@ function gapAction(g){
   return {content:"Review the concept, then do 3 new questions",application:"Do 3 passage-based questions on it",reasoning:"Say why each wrong choice is wrong",calculation:"Do 5 calculation questions, writing units",interpretation:"Restate the stem and figure before answering",unknown:"Redo it and write down why the right answer is right"}[g.err];
 }
 let PD=null;
-const freshPD=()=>({date:todayS(),source:S.settings.lastSource||"UWorld",sec:"",total:"",correct:"",notes:"",paste:"",step:"form",gaps:[]});
+const freshPD=()=>({date:todayS(),source:S.settings.lastSource||"UWorld",sec:"",total:"",correct:"",notes:"",paste:"",step:"form",gaps:[],qs:[],cur:pqFresh()});
+/* wrong questions logged one by one inside a practice session */
+const pqFresh=()=>({qn:"",concept:"",err:"",qtype:"",trap:"",note:"",fmt:"",imgs:[]});
+const pqHas=c=>!!((c.note||"").trim()||(c.concept||"").trim()||c.qtype||c.trap);
+function pqMeta(e){const cars=PD.sec==="CARS";
+  const bits=cars?[e.qtype||"type from note",e.trap?"Trap: "+CARS_TRAPS[e.trap]:""]:[e.concept||"concept from note",e.err?ERR[e.err]:""];
+  return ` <span class="muted small">· ${bits.filter(Boolean).map(esc).join(" · ")}</span>`;}
+function pqCount(){const t=$("#ps-total"),c=$("#ps-correct"),w=t&&c&&t.value&&c.value!==""?+t.value-+c.value:null;
+  return `${PD.qs.length} logged${w!=null&&w>=0?` of ${w} wrong`:""}`;}
+function pqHTML(){const cars=PD.sec==="CARS",c=PD.cur,qs=PD.qs;
+  return `<div class="sec-title"><span class="label">Wrong questions</span><span class="muted small" data-pqcount>${pqCount()}</span></div>
+  ${qs.length?`<ul class="list">${qs.map(e=>`<li${c.editId===e.id?' style="opacity:.5"':""}><div class="main"><div><b>${e.qn?"Q"+esc(e.qn):"Question"}</b>${pqMeta(e)}</div>${e.note?`<div class="small">${rtShow(e.note,e.fmt)}</div>`:""}${thumbs(e.imgs,true)}</div><div class="row" style="flex-wrap:nowrap;gap:6px"><button type="button" class="btn small" data-pqedit="${e.id}">Edit</button><button type="button" class="btn small" data-pqrm="${e.id}">Remove</button></div></li>`).join("")}</ul>`:""}
+  <div class="pq-form stack tight">
+    <div class="fields"><label class="f">Question ID<input id="pq-qn" autocomplete="off" value="${esc(c.qn)}" placeholder="e.g. 12 or a UWorld ID"></label>
+    ${cars?`<label class="f">Question type<select id="pq-qt"><option value="">From my note</option>${CARS_QT.map(q=>`<option ${q===c.qtype?"selected":""}>${esc(q)}</option>`).join("")}</select></label>
+      <label class="f">Trap<select id="pq-trap"><option value="">From my note</option>${Object.entries(CARS_TRAPS).map(([k,l])=>`<option value="${k}" ${k===c.trap?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`
+    :`<label class="f">Concept<input id="pq-topic" list="pq-dl" autocomplete="off" value="${esc(c.concept)}" placeholder="From my note if blank"></label>
+      <label class="f">Reason<select id="pq-err"><option value="">From my note</option>${Object.entries(ERR).filter(([k])=>k!=="unknown").map(([k,l])=>`<option value="${k}" ${k===c.err?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`}</div>
+    ${cars?"":`<datalist id="pq-dl">${S.topics.map(t=>`<option value="${esc(t.name)}">`).join("")}</datalist>`}
+    <div class="f">${cars?"Why I got it wrong":"What I missed"}${rtBox("pq-note",c.note,c.fmt,{rows:3,ph:cars?"e.g. picked the critic's view, not the author's":"e.g. enzymes: they stabilize the transition state, they don't change ΔG"})}</div>
+    ${picsField(c.imgs||[],1)}
+    <div class="row"><button type="button" class="btn" id="pq-add">${c.editId?"Save question":"+ Add question"}</button>${c.editId?`<button type="button" class="btn link" id="pq-cancel">Cancel</button>`:""}</div>
+  </div>`;}
+function pqKeep(){const c=PD.cur,g=id=>$("#"+id);if(!g("pq-qn"))return;
+  c.qn=g("pq-qn").value.trim().replace(/^q\s*/i,"");c.note=g("pq-note").value;c.fmt=g("pq-note").fmt;
+  if(g("pq-qt")){c.qtype=g("pq-qt").value;c.trap=g("pq-trap").value;}
+  if(g("pq-topic")){c.concept=g("pq-topic").value.trim();c.err=g("pq-err").value;}}
+/* keep the draft question when Analyze is pressed with it still in the form */
+function pqCommit(){pqKeep();const c=PD.cur;if(!pqHas(c))return false;
+  const e={...c,imgs:(c.imgs||[]).slice()};delete e.editId;
+  const i=c.editId?PD.qs.findIndex(q=>q.id===c.editId):-1;
+  if(i>=0)PD.qs[i]={...e,id:c.editId};else PD.qs.push({...e,id:uid()});PD.cur=pqFresh();return true;}
+function bindPQ(){const box=$("#pq-box");if(!box)return;
+  const draw=()=>{box.innerHTML=pqHTML();};draw();
+  bindPics(box,()=>PD.cur.imgs||[],a=>PD.cur.imgs=a);
+  box.addEventListener("click",e=>{
+    if(e.target.closest("#pq-add")){if(!pqHas((pqKeep(),PD.cur)))return toast(PD.sec==="CARS"?"Add why you got it wrong, or the question type.":"Add what you missed, or the concept.");
+      pqCommit();draw();const q=$("#pq-qn");if(q)q.focus();return;}
+    if(e.target.closest("#pq-cancel")){PD.cur=pqFresh();draw();return;}
+    const ed=e.target.closest("[data-pqedit]");if(ed){const q=PD.qs.find(x=>x.id===ed.dataset.pqedit);if(!q)return;PD.cur={...q,imgs:(q.imgs||[]).slice(),editId:q.id};draw();box.querySelector(".pq-form").scrollIntoView({block:"center"});return;}
+    const rm=e.target.closest("[data-pqrm]");if(rm){pqKeep();PD.qs=PD.qs.filter(x=>x.id!==rm.dataset.pqrm);if(PD.cur.editId===rm.dataset.pqrm)PD.cur=pqFresh();draw();}});
+  ["ps-total","ps-correct"].forEach(id=>{const el=$("#"+id);if(el)el.addEventListener("input",()=>{const n=box.querySelector("[data-pqcount]");if(n)n.textContent=pqCount();});});
+  $("#ps-sec").addEventListener("click",()=>{pqKeep();draw();});}
+/* one logged question -> one gap for the check screen; what you picked wins over detection */
+function entryGap(e,sec){const cars=sec==="CARS",x=segSquash(rtChars(e.note,e.fmt));
+  const g=gapFromEntry({qn:e.qn||"",text:x.t||(!cars&&e.concept)||"",html:x.t?rtSegHTML(x):""},sec);
+  if(!x.t){g.note="";g.nh="";g.th="";g.err=cars?"reasoning":"unknown";}
+  if(cars){if(e.qtype){g.qtype=e.qtype;g.fixQt=1;}if(e.trap){g.traps=[e.trap];g.fixTrap=1;}}
+  else if(e.concept){Object.assign(g,topicMatch(e.concept,e.concept,sec));g.fixTopic=1;}
+  if(e.err&&!cars){g.err=e.err;g.fixErr=1;}
+  g.imgs=(e.imgs||[]).slice();g.pq=e.id;return g;}
+/* the session's notes text: logged questions first, then the quick notes */
+function pqSessionNotes(){const cars=PD.sec==="CARS";
+  const L=PD.qs.map(e=>{const pre=(e.qn?`Q${e.qn} · `:"")+((cars?e.qtype:e.concept)?(cars?e.qtype:e.concept)+": ":"");const x=segSquash(rtChars(e.note,e.fmt));return {t:(pre+x.t).trim(),h:esc(pre)+(rtSegHTML(x)||esc(x.t)),f:!!e.fmt};});
+  const b=(PD.notes||"").trim();if(b)L.push({t:b,h:PD.notesFmt||esc(b),f:!!PD.notesFmt});
+  const t=L.map(l=>l.t).join("\n");return {t,f:L.some(l=>l.f)?L.map(l=>l.h).join("\n"):""};}
+
 function vPractice(v){
   if(!PD) PD=freshPD();
   if(PD.step==="confirm") return vPracticeConfirm(v);
@@ -1962,7 +2017,8 @@ function vPractice(v){
      <div class="stack tight"><span class="label">Source</span>${chipRow("ps-src",["UWorld","AAMC","Kaplan","Other"].map(x=>[x,x]),PD.source)}</div>
      <div class="stack tight"><span class="label">Section</span>${chipRow("ps-sec",Object.entries(SEC_LABEL),PD.sec)}</div>
      <div class="fields"><label class="f">Date<input id="ps-date" type="date" value="${esc(PD.date||todayS())}" max="${todayS()}"></label><label class="f">Questions<input id="ps-total" type="number" min="1" inputmode="numeric" value="${esc(PD.total)}"></label><label class="f">Correct<input id="ps-correct" type="number" min="0" inputmode="numeric" value="${esc(PD.correct)}"></label></div>
-     <div class="f">Mistakes and confusion${rtBox("ps-notes",PD.notes,PD.notesFmt,{rows:5,ph:"One per line, for example:\nforgot competitive inhibitors raise Km\nmixed up Ka and Kb in a buffer calculation\nmisread the y-axis on the enzyme graph"})}</div>
+     <div class="stack tight" id="pq-box"></div>
+     <details id="ps-quick" ${PD.notes?"open":""}><summary>Quick notes: one line per question</summary><div style="margin-top:8px">${rtBox("ps-notes",PD.notes,PD.notesFmt,{rows:4,ph:"For example:\nQ3 forgot competitive inhibitors raise Km\nQ8 mixed up Ka and Kb in a buffer calculation\nmisread the y-axis on the enzyme graph"})}</div></details>
      <details><summary>Paste an analysis page</summary><textarea id="ps-paste" rows="4" style="margin-top:8px" placeholder="Paste a Kaplan review table here">${esc(PD.paste)}</textarea></details>
      <div class="row"><button class="btn primary" id="ps-go">Analyze</button><button class="btn link" data-go="log">Log one question</button></div>
    </section>
@@ -1971,16 +2027,23 @@ function vPractice(v){
   bindCommon(v);
   const single=(id,key)=>$("#"+id).onclick=e=>{const c=e.target.closest("[data-v]");if(!c)return;PD[key]=c.dataset.v;$("#"+id).querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===PD[key]));};
   single("ps-src","source");single("ps-sec","sec");
+  if(!PD.qs){PD.qs=[];PD.cur=pqFresh();} bindPQ();
   $("#ps-go").onclick=()=>{
     PD.date=$("#ps-date").value||todayS();PD.total=$("#ps-total").value;PD.correct=$("#ps-correct").value;PD.notes=$("#ps-notes").value;PD.notesFmt=$("#ps-notes").fmt;PD.paste=$("#ps-paste").value;
     if(!PD.sec) return toast("Pick a section.");
+    pqCommit();
     if(PD.total&&PD.correct&&+PD.correct>+PD.total) return toast("Correct can't be more than questions.");
-    let gaps=extractGaps(PD.notes,PD.sec,PD.notesFmt);
+    let gaps=PD.qs.map(e=>entryGap(e,PD.sec)).concat(extractGaps(PD.notes,PD.sec,PD.notesFmt));
     if(/^\s*Question\s+\d+\s*$/im.test(PD.paste)){const kr=kapParse(PD.paste);
       if(!PD.total){PD.total=String(kr.length);PD.correct=String(kr.filter(r=>r.result==="correct").length);}
       // a note that starts with the same question number is merged into that row: the row gives the topic, the note gives the reason
       const byQ={};gaps.forEach(g=>{if(g.qn&&!byQ[g.qn])byQ[g.qn]=g;});const used=new Set(),kg=[];
-      kr.filter(r=>r.result==="wrong").forEach(r=>{const n=byQ[r.q],note=n?n.text.replace(/^Q\d+\s*(·\s*)?/,""):"";if(n)used.add(n);
+      kr.filter(r=>r.result==="wrong").forEach(r=>{
+        if(byQ[r.q]&&byQ[r.q].pq){const n=byQ[r.q];used.add(n);/* a question you logged: the review row only fills in what you left blank */
+          if(r.sec==="CARS"){if(r.qtype&&!n.fixQt&&!n.note)n.qtype=r.qtype;}
+          else if(r.topic&&!n.fixTopic){const t=extractGaps(r.topic,r.sec)[0];if(t)Object.assign(n,{topic:t.topic,topicId:t.topicId,outline:t.outline,subject:r.subject||t.subject,seen:t.seen});}
+          kg.push(n);return;}
+        const n=byQ[r.q],note=n?n.text.replace(/^Q\d+\s*(·\s*)?/,""):"";if(n)used.add(n);
         if(r.sec==="CARS") kg.push({kind:"cars",kap:true,note,text:`Q${r.q}${note?" · "+note:r.note?" · "+r.note:""}`,th:note&&n.nh?`Q${r.q} · ${n.nh}`:"",qn:r.q,err:note?classifyErr(note):"reasoning",qtype:r.qtype||(n&&n.qtype)||"",traps:note?CARS_TRAP_KW.filter(([x])=>x.test(note)).map(x=>x[1]):[],on:true});
         else if(r.topic){const g=extractGaps(r.topic,r.sec)[0];if(g)kg.push({...g,kap:true,note,qn:r.q,text:`Q${r.q} · ${r.topic}${note?" · "+note:""}`,th:note&&n.nh?`Q${r.q} · ${esc(r.topic)} · ${n.nh}`:"",err:note?classifyErr(note):"unknown",subject:r.subject||g.subject});}});
       gaps=kg.concat(gaps.filter(g=>!used.has(g)));
@@ -1989,7 +2052,7 @@ function vPractice(v){
     PD.gaps=gaps; PD.step="confirm"; render(); window.scrollTo({top:0});
   };
 }
-function pdNoteEntries(){return PD.gaps.map((x,i)=>({x,i})).filter(({x})=>x.on&&x.note&&!x.by).map(({x,i})=>({id:"n"+i,qn:x.qn||"",sec:x.kind==="cars"?"CARS":SEC_LABEL[PD.sec]||"",topic:x.kap&&x.kind!=="cars"?x.topic:"",qtype:x.kind==="cars"&&x.kap?x.qtype:"",note:x.note}));}
+function pdNoteEntries(){return PD.gaps.map((x,i)=>({x,i})).filter(({x})=>x.on&&x.note&&!x.by).map(({x,i})=>({id:"n"+i,qn:x.qn||"",sec:x.kind==="cars"?"CARS":SEC_LABEL[PD.sec]||"",topic:(x.kap||x.fixTopic)&&x.kind!=="cars"?x.topic:"",qtype:x.kind==="cars"&&x.kap?x.qtype:"",note:x.note}));}
 function vPracticeConfirm(v){
   const g=PD.gaps, pct=PD.total&&PD.correct!==""?Math.round(PD.correct/PD.total*100):null;
   v.innerHTML=`<div class="panel stack">
@@ -2005,9 +2068,9 @@ function vPracticeConfirm(v){
   $("#pc-back").onclick=()=>{PD.step="form";render();};
   v.querySelectorAll("[data-gpics]").forEach(li=>{const x=g[+li.dataset.gpics];bindPics(li,()=>x.imgs||[],a=>x.imgs=a);});
   bindNotesPanel(v,"pd",pdNoteEntries,items=>{let n=0;items.forEach(it=>{const x=g[+String(it.id).slice(1)];if(!x||!/^n\d+$/.test(it.id))return;n++;
-    Object.assign(x,{err:it.reason,also:it.also,why:it.why,by:"claude"});
-    if(x.kind==="cars"){if(it.qtype)x.qtype=it.qtype;x.traps=it.trap?[it.trap]:[];}
-    else if(it.concept&&!x.kap)Object.assign(x,topicMatch(it.concept,it.concept,PD.sec));
+    {const ne=x.fixErr?x.err:it.reason;Object.assign(x,{err:ne,also:it.also===ne?"":it.also,why:it.why,by:"claude"});}
+    if(x.kind==="cars"){if(it.qtype&&!x.fixQt)x.qtype=it.qtype;if(!x.fixTrap)x.traps=it.trap?[it.trap]:[];}
+    else if(it.concept&&!x.kap&&!x.fixTopic)Object.assign(x,topicMatch(it.concept,it.concept,PD.sec));
     x.action=gapAction(x);});return n;});
   $("#pc-save").onclick=()=>{
     leaveSample(); const sid=uid(), t=PD.date||todayS(), now=todayS(), ids=[];
@@ -2016,7 +2079,7 @@ function vPracticeConfirm(v){
       else{const tid=x.topicId&&norm(tname(x.topicId))===norm(x.topic)?x.topicId:findOrCreateTopic(x.topic,x.subject,x.outline||matchOutline(x.topic,x.subject),false);
         S.items.push({id,subject:x.subject,topicId:tid,result:"wrong",source:PD.source,qref:x.qn?"Q"+x.qn:"",reasons:[ERR_REASON[x.err],x.also&&ERR_REASON[x.also]].filter(Boolean),why:x.why||"",reasonBy:x.by||"",thought:x.text,...(x.th?{fmt:{thought:x.th}}:{}),imgs:(x.imgs||[]).slice(),nextTime:"",doneDate:t,reviewDate:now,created:now,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[],sessionId:sid});}
       ids.push(id);});
-    (S.sessions=S.sessions||[]).push({id:sid,date:t,source:PD.source,sec:PD.sec,total:PD.total?+PD.total:null,correct:PD.correct!==""?+PD.correct:null,notes:PD.notes,...(PD.notesFmt?{fmt:{notes:PD.notesFmt}}:{}),paste:(PD.paste||"").slice(0,20000),gapIds:ids});
+    (S.sessions=S.sessions||[]).push({id:sid,date:t,source:PD.source,sec:PD.sec,total:PD.total?+PD.total:null,correct:PD.correct!==""?+PD.correct:null,...(()=>{const n=pqSessionNotes();return {notes:n.t,...(n.f?{fmt:{notes:n.f}}:{})};})(),paste:(PD.paste||"").slice(0,20000),gapIds:ids});
     S.settings.lastSource=PD.source; save();
     PD={step:"done",source:PD.source,sec:PD.sec,total:PD.total,correct:PD.correct,gaps:g.filter(x=>x.on).map(x=>({...x,action:gapAction(x)}))};
     render(); window.scrollTo({top:0});
