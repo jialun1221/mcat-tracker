@@ -686,10 +686,10 @@ function hydrateImgs(){document.querySelectorAll("img[data-img]:not([src])").for
   imgURL(im.dataset.img).then(u=>{if(u)im.src=u;else{const p=im.closest(".pic");if(p){p.classList.add("missing");p.title="Picture not stored in this browser";}}}).catch(()=>{});});}
 new MutationObserver(hydrateImgs).observe(document.body,{childList:true,subtree:true});
 const thumbs=(ids,sm)=>(ids||[]).length?`<span class="pics${sm?" sm":""}">${ids.map(id=>`<span class="pic"><img data-img="${esc(id)}" data-imgview="${esc(id)}" alt="Question picture"></span>`).join("")}</span>`:"";
-const picsField=ids=>`<div class="stack tight" data-pics><span class="label">Pictures</span><div class="pics">${ids.map(id=>`<span class="pic"><img data-img="${esc(id)}" data-imgview="${esc(id)}" alt="Question picture"><button type="button" class="pic-x" data-picrm="${esc(id)}" aria-label="Remove picture">×</button></span>`).join("")}<label class="btn small">Add picture<input type="file" accept="image/*" multiple hidden data-picin></label></div><span class="small muted">Or paste a screenshot while this form is open.</span></div>`;
+const picsField=(ids,sm)=>`<div class="stack tight" data-pics>${sm?"":`<span class="label">Pictures</span>`}<div class="pics">${ids.map(id=>`<span class="pic"><img data-img="${esc(id)}" data-imgview="${esc(id)}" alt="Question picture"><button type="button" class="pic-x" data-picrm="${esc(id)}" aria-label="Remove picture">×</button></span>`).join("")}<label class="btn small">${sm?"Add screenshot":"Add picture"}<input type="file" accept="image/*" multiple hidden data-picin></label>${sm?`<span class="small muted">or click here and paste</span>`:""}</div>${sm?"":`<span class="small muted">Or paste a screenshot while this form is open.</span>`}</div>`;
 /* root: the form; get/set: the form's picture id list */
 function bindPics(root,get,set){
-  const redraw=()=>{const w=root.querySelector("[data-pics]");if(w)w.outerHTML=picsField(get());};
+  const redraw=()=>{const w=root.querySelector("[data-pics]");if(w)w.outerHTML=picsField(get(),!w.querySelector(".label"));};
   const take=async files=>{files=[...files].filter(f=>/^image\//.test(f.type));if(!files.length)return;
     try{for(const f of files){const id=await addImg(f);set([...get(),id]);}redraw();toast(files.length>1?`${files.length} pictures added. Save to keep them.`:"Picture added. Save to keep it.");}
     catch(e){toast("This browser won't store pictures here. Try the site in a normal (not private) window.");}};
@@ -1063,7 +1063,7 @@ function passageList(list){
     <b>${esc(p.title||p.disc+" passage")}</b> ${p.readingOnly?`<span class="status plain">Reading only</span>`:""}
     <div class="muted" style="font-size:.82rem">${shortD(p.date)} · ${esc(p.source)} · ${esc(p.disc)}${(p.styles||[]).length?` · ${esc(p.styles.join(", "))}`:""}${p.minutes?` · ${p.minutes} min`:""}${p.outOf?` · <b class="num">${p.score}/${p.outOf}</b>`:""}${p.url?` · <a href="${esc(p.url)}" target="_blank" rel="noopener">link</a>`:""}${p.text?" · text saved":""}</div>
     ${(p.snags||[]).length?`<div style="font-size:.84rem">Stuck: ${esc(p.snags.join("; "))}</div>`:""}${p.notes?`<div class="sub" style="font-size:.84rem">${rtx(p,"notes")}</div>`:""}
-    ${qs.map(q=>`<div style="font-size:.84rem;margin-top:4px">• <b>${esc(q.qtype)}</b> (${q.result==="wrong"?"wrong":"guessed"}): ${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"no trap tagged")}${q.lure?` <span class="muted">— ${rtx(q,"lure")}</span>`:""} <button class="btn link" data-cqedit="${q.id}">edit</button></div>`).join("")}
+    ${qs.map(q=>`<div style="font-size:.84rem;margin-top:4px">• <b>${esc(q.qtype)}</b> (${q.result==="wrong"?"wrong":"guessed"}): ${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"no trap tagged")}${q.lure?` <span class="muted">— ${rtx(q,"lure")}</span>`:""}${thumbs(q.imgs,true)} <button class="btn link" data-cqedit="${q.id}">edit</button></div>`).join("")}
     </div><div class="stack tight">${p.readingOnly?"":`<button class="btn small" data-padd="${p.id}">+ Question</button><button class="btn small" data-pbreak="${p.id}">Copy for analysis</button>`}<button class="btn small" data-pedit="${p.id}">Edit</button></div></li>`;}).join("")}</ul>`;
 }
 document.addEventListener("click",e=>{const c=e.target.closest("[data-cqedit]");if(c)go("logcars",{mode:"q",editId:c.dataset.cqedit});
@@ -1688,7 +1688,7 @@ function vWeekly(v){
   <section class="panel stack"><h3>2. Which CARS trap showed up in different passages?</h3>
     ${q2?`<div><b>${esc(CARS_TRAPS[q2.k])}</b><div class="sub" style="font-size:.85rem">In ${q2.np} passages: ${q2.qs.map(q=>{const p=cqPassage(q);return esc(`${q.qtype} (${p?(p.title||p.disc)+", "+shortD(p.date):shortD(q.date)})`);}).join("; ")}.</div></div><div class="qcard"><span class="label">Practice</span><br>${esc(TRAP_TASK[q2.k])}</div>`
     :`<p class="muted">No repeat yet (${cqW.length} question${cqW.length===1?"":"s"} from ${new Set(cqW.map(q=>q.passageId).filter(Boolean)).size} passage${new Set(cqW.map(q=>q.passageId).filter(Boolean)).size===1?"":"s"}).</p>
-      ${cqW.length?`<ul class="list">${cqW.map(q=>{const p=cqPassage(q);return `<li><div class="main"><b>${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"No trap tagged")}</b><div class="sub" style="font-size:.85rem">${esc(q.qtype)} · ${q.result==="wrong"?"wrong":"guessed"} · ${esc(p?(p.title||p.disc+" passage")+", "+(p.outOf?p.score+"/"+p.outOf+", ":"")+(p.minutes?p.minutes+" min, ":"")+shortD(p.date):shortD(q.date))}</div>${q.lure?`<div class="muted" style="font-size:.82rem">${rtx(q,"lure")}</div>`:""}</div><button class="btn small" data-cqedit="${q.id}">Open</button></li>`;}).join("")}</ul>`:""}`}</section>
+      ${cqW.length?`<ul class="list">${cqW.map(q=>{const p=cqPassage(q);return `<li><div class="main"><b>${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"No trap tagged")}</b><div class="sub" style="font-size:.85rem">${esc(q.qtype)} · ${q.result==="wrong"?"wrong":"guessed"} · ${esc(p?(p.title||p.disc+" passage")+", "+(p.outOf?p.score+"/"+p.outOf+", ":"")+(p.minutes?p.minutes+" min, ":"")+shortD(p.date):shortD(q.date))}</div>${q.lure?`<div class="muted" style="font-size:.82rem">${rtx(q,"lure")}</div>`:""}${thumbs(q.imgs,true)}</div><button class="btn small" data-cqedit="${q.id}">Open</button></li>`;}).join("")}</ul>`:""}`}</section>
   <section class="panel stack"><h3>3. Which old weak spot did you get right on a new question?</h3>
     ${q3.length?`<ul class="list">${q3.map(w=>`<li><div class="main"><b>${esc(tname(w.topicId))}</b><div class="sub" style="font-size:.85rem">${esc(srcLabel(w)||"New question")} on ${shortD(w.date)}. Earlier misses: ${S.items.filter(i=>i.topicId===w.topicId).length}.${w.note?" "+esc(w.note):""}</div></div><span class="status yes">Fixed?</span></li>`).join("")}</ul>`
     :`<p class="muted">None this week.</p>`}</section>
@@ -1985,7 +1985,7 @@ function vPractice(v){
         else if(r.topic){const g=extractGaps(r.topic,r.sec)[0];if(g)kg.push({...g,kap:true,note,qn:r.q,text:`Q${r.q} · ${r.topic}${note?" · "+note:""}`,th:note&&n.nh?`Q${r.q} · ${esc(r.topic)} · ${n.nh}`:"",err:note?classifyErr(note):"unknown",subject:r.subject||g.subject});}});
       gaps=kg.concat(gaps.filter(g=>!used.has(g)));
     } else if(PD.paste.trim()) gaps=gaps.concat(extractGaps(PD.paste,PD.sec));
-    gaps.forEach(g=>g.action=gapAction(g));
+    gaps.forEach(g=>{g.action=gapAction(g);const o=(PD.gaps||[]).find(o=>o.imgs&&o.imgs.length&&o.text===g.text);if(o)g.imgs=o.imgs;});
     PD.gaps=gaps; PD.step="confirm"; render(); window.scrollTo({top:0});
   };
 }
@@ -1994,15 +1994,16 @@ function vPracticeConfirm(v){
   const g=PD.gaps, pct=PD.total&&PD.correct!==""?Math.round(PD.correct/PD.total*100):null;
   v.innerHTML=`<div class="panel stack">
    <div class="sec-title"><h2>Check and save</h2><span class="muted small num">${PD.date&&PD.date!==todayS()?shortD(PD.date)+" · ":""}${esc(PD.source)} · ${esc(SEC_LABEL[PD.sec])}${PD.total?` · ${PD.correct||0}/${PD.total}${pct!=null?` (${pct}%)`:""}`:""}</span></div>
-   ${g.length?`<p class="muted small">${g.length} gap${g.length>1?"s":""} found. Untick anything that isn't a real gap.${g.some(x=>x.note&&!x.by)?" Reasons not read by Claude are a first guess from keywords.":""}</p>${notesPanel("pd",pdNoteEntries(),g.filter(x=>x.by).length)}<ul class="list gaps">${g.map((x,i)=>`<li><input type="checkbox" data-gon="${i}" ${x.on?"checked":""} aria-label="Keep this gap" style="margin-top:4px"><div class="main stack tight">
+   ${g.length?`<p class="muted small">${g.length} gap${g.length>1?"s":""} found. Untick anything that isn't a real gap.${g.some(x=>x.note&&!x.by)?" Reasons not read by Claude are a first guess from keywords.":""}</p>${notesPanel("pd",pdNoteEntries(),g.filter(x=>x.by).length)}<ul class="list gaps">${g.map((x,i)=>`<li data-gpics="${i}" tabindex="-1" style="outline:none"><input type="checkbox" data-gon="${i}" ${x.on?"checked":""} aria-label="Keep this gap" style="margin-top:4px"><div class="main stack tight">
       ${x.kind==="cars"?`<b>${esc(x.qtype||"CARS question")}${x.qtype&&skillOf(x.qtype)?` <span class="muted small">· ${esc(SKILL_SHORT[skillOf(x.qtype)])}</span>`:""}</b><span class="small muted">${rtShow(x.text,x.th)}</span>${(x.traps||[]).length?`<span class="small muted">Trap: ${esc(x.traps.map(t=>CARS_TRAPS[t]).join(", "))}</span>`:""}`
         :`<input data-gt="${i}" value="${esc(x.topic)}" aria-label="Concept"><span class="small">${rtShow(x.text,x.th)}</span><span class="small muted">${esc(x.subject)}${x.outline?` · ${esc(OUT[x.outline].name)} <span class="code">${OUT[x.outline].code}</span>`:" · not matched to the outline"}</span>`}
       ${x.why?`<span class="small"><b>Claude:</b> ${esc(x.why)}${x.also?` <span class="muted">(also ${esc(ERR[x.also].toLowerCase())})</span>`:""}</span>`:""}
       <div class="row">${x.seen?`<span class="status no">Seen ${x.seen}× before</span>`:""}<select data-ge="${i}" aria-label="Error type" style="width:auto">${Object.entries(ERR).map(([k,l])=>`<option value="${k}" ${x.err===k?"selected":""}>${l}</option>`).join("")}</select></div>
-      <div class="pa">${esc(x.action)}</div></div></li>`).join("")}</ul>`:`<p class="muted">No gaps found in your notes. The session score is still saved.</p>`}
+      <div class="pa">${esc(x.action)}</div>${picsField(x.imgs||[],1)}</div></li>`).join("")}</ul>`:`<p class="muted">No gaps found in your notes. The session score is still saved.</p>`}
    <div class="row"><button class="btn primary" id="pc-save">Save session</button><button class="btn" id="pc-back">Back</button></div></div>`;
   v.addEventListener("change",e=>{const a=e.target.closest("[data-gon]");if(a)g[+a.dataset.gon].on=a.checked;const b=e.target.closest("[data-ge]");if(b){g[+b.dataset.ge].err=b.value;}const c=e.target.closest("[data-gt]");if(c)g[+c.dataset.gt].topic=c.value.trim()||g[+c.dataset.gt].topic;});
   $("#pc-back").onclick=()=>{PD.step="form";render();};
+  v.querySelectorAll("[data-gpics]").forEach(li=>{const x=g[+li.dataset.gpics];bindPics(li,()=>x.imgs||[],a=>x.imgs=a);});
   bindNotesPanel(v,"pd",pdNoteEntries,items=>{let n=0;items.forEach(it=>{const x=g[+String(it.id).slice(1)];if(!x||!/^n\d+$/.test(it.id))return;n++;
     Object.assign(x,{err:it.reason,also:it.also,why:it.why,by:"claude"});
     if(x.kind==="cars"){if(it.qtype)x.qtype=it.qtype;x.traps=it.trap?[it.trap]:[];}
@@ -2011,9 +2012,9 @@ function vPracticeConfirm(v){
   $("#pc-save").onclick=()=>{
     leaveSample(); const sid=uid(), t=PD.date||todayS(), now=todayS(), ids=[];
     g.filter(x=>x.on).forEach(x=>{const id=uid();
-      if(x.kind==="cars"){S.cq.push({id,passageId:"",qtype:x.qtype||"",result:"wrong",traps:x.traps||[],evidence:"",lure:x.text,date:t,qn:x.qn||"",sessionId:sid,why:x.why||"",reasonBy:x.by||"",...(x.th?{fmt:{lure:x.th}}:{})});}
+      if(x.kind==="cars"){S.cq.push({id,passageId:"",qtype:x.qtype||"",result:"wrong",traps:x.traps||[],evidence:"",lure:x.text,date:t,qn:x.qn||"",sessionId:sid,why:x.why||"",reasonBy:x.by||"",...(x.th?{fmt:{lure:x.th}}:{}),imgs:(x.on&&x.imgs||[]).slice()});}
       else{const tid=x.topicId&&norm(tname(x.topicId))===norm(x.topic)?x.topicId:findOrCreateTopic(x.topic,x.subject,x.outline||matchOutline(x.topic,x.subject),false);
-        S.items.push({id,subject:x.subject,topicId:tid,result:"wrong",source:PD.source,qref:x.qn?"Q"+x.qn:"",reasons:[ERR_REASON[x.err],x.also&&ERR_REASON[x.also]].filter(Boolean),why:x.why||"",reasonBy:x.by||"",thought:x.text,...(x.th?{fmt:{thought:x.th}}:{}),nextTime:"",doneDate:t,reviewDate:now,created:now,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[],sessionId:sid});}
+        S.items.push({id,subject:x.subject,topicId:tid,result:"wrong",source:PD.source,qref:x.qn?"Q"+x.qn:"",reasons:[ERR_REASON[x.err],x.also&&ERR_REASON[x.also]].filter(Boolean),why:x.why||"",reasonBy:x.by||"",thought:x.text,...(x.th?{fmt:{thought:x.th}}:{}),imgs:(x.imgs||[]).slice(),nextTime:"",doneDate:t,reviewDate:now,created:now,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[],sessionId:sid});}
       ids.push(id);});
     (S.sessions=S.sessions||[]).push({id:sid,date:t,source:PD.source,sec:PD.sec,total:PD.total?+PD.total:null,correct:PD.correct!==""?+PD.correct:null,notes:PD.notes,...(PD.notesFmt?{fmt:{notes:PD.notesFmt}}:{}),paste:(PD.paste||"").slice(0,20000),gapIds:ids});
     S.settings.lastSource=PD.source; save();
@@ -2080,7 +2081,7 @@ function hubRow(c,open){
    <div class="stack tight cbody">
     <span class="muted small">${esc(conceptWhy(c))}</span>
     <span class="label">Evidence</span>
-    <ul class="list">${c.items.slice().sort((a,b)=>(a.doneDate||"")<(b.doneDate||"")?1:-1).map(i=>`<li><div class="main">${i.review?`<div>${rtx(i,"review")}</div>`:i.thought?`<div>${rtx(i,"thought")}</div>`:`<div>${esc(tname(i.topicId))}</div>`}<div class="muted small">${[shortD(i.doneDate),srcOfItem(i),evidOf(i)].filter(Boolean).map(esc).join(" · ")}</div></div><button class="btn link small" data-topic="${i.topicId}">Open</button></li>`).join("")}</ul>
+    <ul class="list">${c.items.slice().sort((a,b)=>(a.doneDate||"")<(b.doneDate||"")?1:-1).map(i=>`<li><div class="main">${i.review?`<div>${rtx(i,"review")}</div>`:i.thought?`<div>${rtx(i,"thought")}</div>`:`<div>${esc(tname(i.topicId))}</div>`}${thumbs(i.imgs,true)}<div class="muted small">${[shortD(i.doneDate),srcOfItem(i),evidOf(i)].filter(Boolean).map(esc).join(" · ")}</div></div><button class="btn link small" data-topic="${i.topicId}">Open</button></li>`).join("")}</ul>
     ${hist.length?`<span class="label">Review and retests</span><ul class="list">${hist.map(x=>`<li><span>${esc(x.t)}</span><span class="muted small num">${shortD(x.d)}</span></li>`).join("")}</ul>`:""}
     ${c.status==="weak"?`<div class="row"><button class="btn small primary" data-rev="${esc(c.k)}">Mark reviewed</button><span class="muted small">after you've re-learned it</span></div>`:""}
     <span class="label">Retest</span>${retestBox(c.k)}
