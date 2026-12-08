@@ -957,7 +957,6 @@ function vTopic(v){
         <span class="status ${info.tier===1?"no":info.tier===2?"part":info.tier>=4?"yes":"plain"}">${esc(info.why)}</span></div>
       <p class="why">${esc(evidenceLine(info))}</p>
       <div class="qcard"><span class="label">Practice</span><br>${esc(practiceAction(info).text)}</div>
-      <div class="stack tight"><span class="label">Retest</span>${retestBox(conceptKey({topicId:id}),!!focusItem)}</div>
       <div class="row"><button class="btn small" id="t-rename">Rename topic</button></div>
       <label class="f" style="max-width:420px">Heatmap spot${outlineSelect("t-out",t.outline||"")}</label>
       <div id="t-renamebox" hidden class="row"><input id="t-name" value="${esc(t.name)}" style="max-width:340px"><button class="btn small primary" id="t-rsave">Save name</button></div>
@@ -1837,50 +1836,54 @@ const conceptName=k=>k.startsWith("t:")?tname(k.slice(2)):(OUT[k]?OUT[k].name.re
 const conceptSubj=c=>{const s={};c.items.forEach(i=>{if(i.subject)s[i.subject]=(s[i.subject]||0)+1;});return (Object.entries(s).sort((a,b)=>b[1]-a[1])[0]||[""])[0];};
 const STATUS={weak:["Weak","no"],retestdue:["Retest due","part"],reviewing:["Reviewing","plain"],verified:["Verified","yes"]};
 const ctxOf=i=>i.flId?"fl:"+i.flId:"src:"+(i.source||"other");
+/* Ranking comes from misses only. Each sitting (a full length, a practice session, or a day) where you
+   missed the concept adds 1 point (1.5 on a full length); several misses in one sitting count once.
+   Points lose half their weight every HALF_LIFE days, but the clock only runs in weeks where you
+   logged that section, so a section you set aside stays where it was. */
+const HALF_LIFE=21, HUB_SECS=["BB","CP","PS"];
+const dayNo=s=>Math.round(parseD(s).getTime()/DAY);
+function itemSec(i){
+  if(HUB_SECS.includes(i.flSec)) return i.flSec;
+  const t=topicById(i.topicId); if(t&&t.outline&&OUT[t.outline]) return OUT[t.outline].sec;
+  const ss=SUBJ_SEC[i.subject]; return ss?ss[0]:"";
+}
+function activeWeeks(){
+  const w={BB:new Set(),CP:new Set(),PS:new Set()}, wk=d=>Math.floor(dayNo(d)/7);
+  (S.sessions||[]).forEach(s=>{if(s.date&&w[s.sec])w[s.sec].add(wk(s.date));});
+  (S.fls||[]).forEach(f=>{if(f.date)HUB_SECS.forEach(k=>w[k].add(wk(f.date)));});
+  S.items.forEach(i=>{const k=itemSec(i),d=i.doneDate||i.created;if(w[k]&&d)w[k].add(wk(d.slice(0,10)));});
+  return w;
+}
 function concepts(){
-  const t=todayS(), by={};
+  const t=todayS(), tn=dayNo(t), aw=activeWeeks(), memo={}, by={};
+  const eff=(sec,d)=>{const key=sec+d;if(key in memo)return memo[key];const set=aw[sec];let n=0;
+    for(let x=dayNo(d)+1;x<=tn;x++) if(!set||set.has(Math.floor(x/7))) n++;
+    return memo[key]=n;};
   S.items.forEach(it=>{const k=conceptKey(it);const c=by[k]=by[k]||{k,items:[],wins:[],tids:new Set()};c.items.push(it);c.tids.add(it.topicId);});
   S.wins.forEach(w=>{const k=conceptKey({topicId:w.topicId});if(by[k])by[k].wins.push(w);});
   return Object.values(by).map(c=>{
-    const md=i=>i.doneDate||i.created||t;
+    const md=i=>(i.doneDate||i.created||t).slice(0,10);
     const misses=c.items.map(md).sort(), lastMiss=misses[misses.length-1];
-    /* outcome events after the last miss decide the status */
-    const ev=[...c.items.flatMap(i=>(i.attempts||[]).map(a=>({d:a.date,ts:a.ts,k:a.self==="yes"?"pos":a.self==="no"?"neg":"rev"}))),
-      ...c.wins.map(w=>({d:w.date,ts:w.ts,k:"pos"})),...c.items.filter(i=>i.reviewedOn).map(i=>({d:i.reviewedOn,ts:i.reviewedTs,k:"rev"}))].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.ts||0)-(b.ts||0));
-    /* same-day tie: a miss logged after the review wins (timestamps exist for new records only) */
-    const missTs=Math.max(0,...c.items.filter(i=>md(i)===lastMiss&&i.ts).map(i=>i.ts));
-    const after=ev.filter(e=>e.d>lastMiss||(e.d===lastMiss&&(!missTs||(e.ts&&e.ts>missTs)))), lastOut=after.filter(e=>e.k!=="rev").pop();
-    const fr=ev[0]||null;
-    const missedAgain=!!fr&&c.items.some(i=>md(i)>fr.d||(md(i)===fr.d&&i.ts&&fr.ts&&i.ts>fr.ts));
-    const failed=!!lastOut&&lastOut.k==="neg";
-    const reviewed=after.find(e=>e.k==="rev");
-    const cardDue=c.items.some(i=>i.due&&i.due<=t&&(i.needsNewQ||i.cards[i.cardIdx]));
-    let status="weak";
-    if(failed) status="weak";
-    else if(lastOut&&lastOut.k==="pos") status="verified";
-    else if(reviewed) status=cardDue||diffDays(t,reviewed.d)>=2?"retestdue":"reviewing";
-    const ctx=new Set(c.items.map(ctxOf)).size;
-    const w=c.items.reduce((a,i)=>a+Math.exp(-Math.max(0,diffDays(t,md(i)))/21)*(i.flId?1.25:1),0);
-    const qs=c.items.length, recurring=failed||missedAgain;
-    const score=w*(1+.35*(qs-1))*(ctx>=2?1.2:1)*(status==="weak"?(recurring?1.6:1):{retestdue:.8,reviewing:.35,verified:.1}[status]);
+    const sc={};c.items.forEach(i=>{const s=itemSec(i);if(s)sc[s]=(sc[s]||0)+1;});
+    const sec=OUT[c.k]?OUT[c.k].sec:((Object.entries(sc).sort((a,b)=>b[1]-a[1])[0]||[""])[0]);
+    const sit={};c.items.forEach(i=>{const key=i.flId?"fl:"+i.flId:i.sessionId?"s:"+i.sessionId:"d:"+md(i)+"|"+(i.source||"");
+      const o=sit[key]=sit[key]||{d:md(i),w:1};if(i.flId)o.w=1.5;if(md(i)>o.d)o.d=md(i);});
+    const sits=Object.values(sit);
+    const score=sits.reduce((a,o)=>a+o.w*Math.pow(.5,eff(sec,o.d)/HALF_LIFE),0);
     const ec={};c.items.forEach(i=>{const e=errOf(i);if(e!=="unknown")ec[e]=(ec[e]||0)+1;});
     const err=(Object.entries(ec).sort((a,b)=>b[1]-a[1])[0]||["unknown"])[0];
-    const recent=c.items.filter(i=>diffDays(t,md(i))<=14).length;
-    const nfl=new Set(c.items.filter(i=>i.flId).map(i=>i.flId)).size;
-    return {k:c.k,items:c.items,wins:c.wins,tids:[...c.tids],status,score,err,lastMiss,recent,qs,failed,missedAgain,recurring,ctx,nfl,cardDue,
-      reviewedOn:reviewed?reviewed.d:"",name:conceptName(c.k),code:OUT[c.k]?OUT[c.k].code:"",subject:conceptSubj(c)};
-  }).sort((a,b)=>b.score-a.score);
+    const nfl=new Set(c.items.filter(i=>i.flId).map(i=>i.flId)).size, ctx=new Set(c.items.map(ctxOf)).size;
+    const comeback=sits.length>=3;
+    return {k:c.k,items:c.items,wins:c.wins,tids:[...c.tids],sec,score,err,lastMiss,qs:c.items.length,sittings:sits.length,comeback,
+      status:"weak",failed:false,missedAgain:comeback,recurring:comeback,ctx,nfl,cardDue:false,recent:c.items.filter(i=>diffDays(t,md(i))<=14).length,
+      name:conceptName(c.k),code:OUT[c.k]?OUT[c.k].code:"",subject:conceptSubj(c)};
+  }).sort((a,b)=>b.score-a.score||(a.lastMiss<b.lastMiss?1:-1));
 }
 /* short evidence line for Today */
 function conceptWhy(c){
-  const b=[c.recent?`${c.recent} miss${c.recent>1?"es":""} in 2 weeks`:`${c.qs} miss${c.qs>1?"es":""}, last ${shortD(c.lastMiss)}`];
-  if(c.nfl) b.push(c.nfl>1?`in ${c.nfl} full lengths`:"seen on a full length");
-  else if(c.ctx>=2) b.push("across sources");
-  if(c.failed) b.push("retest failed");
-  else if(c.missedAgain&&c.status==="weak") b.push("missed again after review");
-  else if(c.status==="weak") b.push("not reviewed");
-  else if(c.status==="retestdue") b.push("reviewed, not yet retested");
-  if(c.err!=="content"&&c.err!=="unknown") b.push(ERR[c.err].toLowerCase()+" errors");
+  const b=[`missed in ${c.sittings} sitting${c.sittings>1?"s":""}`,`last ${shortD(c.lastMiss)}`];
+  if(c.nfl) b.push(c.nfl>1?`${c.nfl} full lengths`:"on a full length");
+  if(c.err!=="unknown") b.push("mostly "+ERR[c.err].toLowerCase());
   return b.join(" · ");
 }
 /* concise description of the weakness itself */
@@ -1910,8 +1913,8 @@ function carsFocus(){const s=carsSkillShares();if(s.tot<4)return null;const b=s.
 function vHome(v){
   const left=Math.max(0,diffDays(S.settings.testDate,todayS()));
   const lf=(S.fls||[]).slice().sort((a,b)=>a.date<b.date?1:-1)[0], tot=lf?flTotal(lf):null, tg=+S.settings.target||0;
-  const cf=carsFocus(), all=concepts(), cs=all.filter(c=>c.status==="weak"||c.status==="retestdue");
-  const pr=cs.slice(0,cf?2:3).map(c=>({c})); if(cf) pr.push({cf});
+  const cf=carsFocus(), all=concepts();
+  const pr=HUB_SECS.map(k=>all.find(c=>c.sec===k)).filter(Boolean).map(c=>({c})); if(cf) pr.push({cf});
   const nn=needsNewItems(), due=dueItems(), cr=todaysReading(), site=SITES[Math.floor(parseD(todayS()).getTime()/DAY)%SITES.length];
   v.innerHTML=`<div class="home">
    <div class="hero">
@@ -1919,13 +1922,11 @@ function vHome(v){
      <div class="right"><div class="bignum2 num">${tot??"—"}${tg?`<span class="muted"> / ${tg}</span>`:""}</div><div class="muted small">${lf?`Latest full length${tg?" / target":""}`:"No full length yet"}${tg?"":` · <button class="btn link" data-go="settings">Set target</button>`}</div></div>
    </div>
    <section class="stack tight"><h3 class="eyebrow">Today</h3>
-     ${pr.length?`<ol class="prio">${pr.map((p,i)=>p.c?`<li><span class="pn num">${i+1}</span><div class="main"><button class="plink" data-concept="${esc(p.c.k)}">${esc(p.c.name)}${p.c.code?` <span class="code">${p.c.code}</span>`:""}</button><div class="pw">${esc(conceptWhy(p.c))}</div></div></li>`
+     ${pr.length?`<ol class="prio">${pr.map((p,i)=>p.c?`<li><span class="pn num">${i+1}</span><div class="main"><button class="plink" data-concept="${esc(p.c.k)}">${esc(p.c.name)}${p.c.code?` <span class="code">${p.c.code}</span>`:""}</button><div class="pw">${SEC_ABBR[p.c.sec]} · ${esc(conceptWhy(p.c))}</div></div></li>`
        :`<li><span class="pn num">${i+1}</span><div class="main"><button class="plink" data-go="cars">CARS · ${esc(SKILL_SHORT[p.cf.g])}</button><div class="pw">${Math.round(p.cf.share*100)}% of your CARS misses, ${Math.round(p.cf.test*100)}% of the test</div></div></li>`).join("")}</ol>`
-     :`<p class="muted">${all.length?`Nothing weak to review today.${(()=>{const nx=S.items.filter(i=>i.due&&i.due>todayS()).map(i=>i.due).sort()[0];return nx?` Next retest ${relDue(nx)}.`:"";})()}`:"Log a practice session or import a full length to get priorities."}</p>`}
+     :`<p class="muted">${all.length?"Nothing to review yet.":"Log a practice session or import a full length to get priorities."}</p>`}
    </section>
    <div class="lines">
-     ${due.length?`<div class="line"><span><b>Retention checks</b> <span class="muted">· ${due.length} due</span></span><button class="btn small" data-go="retest">Start</button></div>`:""}
-     ${(()=>{const rd=all.filter(c=>c.status==="retestdue"&&!c.cardDue&&!pr.some(p=>p.c&&p.c.k===c.k));return rd.length?`<div class="line"><span><b>Retest with new questions</b> <span class="muted">· ${esc(rd[0].name)}${rd.length>1?` +${rd.length-1}`:""}</span></span><button class="btn small" data-concept="${esc(rd[0].k)}">Open</button></div>`:"";})()}
      ${cf?"":`<div class="line"><span><b>CARS</b> <span class="muted">· one ${esc(cr.disc.toLowerCase())} article</span><span class="pa" style="display:block">${esc(cr.task)}</span></span><a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/search?q=site%3A${site[1]}+${encodeURIComponent(cr.disc)}">Find one</a></div>`}
    </div>
    <div class="row"><button class="btn primary big" data-go="practice">Log practice</button><button class="btn big" data-go="hub">Review mistakes</button></div>
@@ -2137,7 +2138,7 @@ document.addEventListener("click",e=>{
     addCard(it,q,a);if(!it.due||it.due<todayS())it.due=addDays(todayS(),1);save();toast(`Card saved. First check ${relDue(it.due)}.`);render();}
 });
 /* ================= KNOWLEDGE HUB ================= */
-let hubF="open", hubQ="", hubAll=false;
+let hubQ="", hubAll={};
 const srcOfItem=i=>i.flId?(((S.fls||[]).find(f=>f.id===i.flId)||{}).name||"Full length")+(i.qn?` Q${i.qn}`:""):[i.source,i.qref].filter(Boolean).join(" ")||"Practice";
 function conceptHistory(c){
   const h=[...c.items.flatMap(i=>(i.attempts||[]).map(a=>({d:a.date,t:`Retention check: ${SELF[a.self].toLowerCase()}`,cls:SELF_CLS[a.self]}))),
@@ -2146,40 +2147,30 @@ function conceptHistory(c){
   return h.sort((a,b)=>a.d<b.d?1:-1);
 }
 function hubRow(c,open){
-  const hist=conceptHistory(c);
-  return `<details class="crow" ${open?"open":""} data-ck="${esc(c.k)}"><summary><span class="main"><span><b>${esc(c.name)}</b>${c.code?` <span class="code">${c.code}</span>`:""} <span class="muted small">· ${esc(c.subject)}</span></span><span class="pw">${esc(conceptGap(c))}</span></span><span class="status ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span></summary>
+  return `<details class="crow" ${open?"open":""} data-ck="${esc(c.k)}"><summary><span class="main"><span><b>${esc(c.name)}</b>${c.code?` <span class="code">${c.code}</span>`:""}</span><span class="pw">${esc(conceptWhy(c))}</span></span>${c.comeback?`<span class="status no">Keeps coming back</span>`:""}</summary>
    <div class="stack tight cbody">
-    <span class="muted small">${esc(conceptWhy(c))}</span>
-    <span class="label">Evidence</span>
     <ul class="list">${c.items.slice().sort((a,b)=>(a.doneDate||"")<(b.doneDate||"")?1:-1).map(i=>`<li><div class="main">${i.review?`<div>${rtx(i,"review")}</div>`:i.thought?`<div>${rtx(i,"thought")}</div>`:`<div>${esc(tname(i.topicId))}</div>`}${thumbs(i.imgs,true)}<div class="muted small">${[shortD(i.doneDate),srcOfItem(i),evidOf(i)].filter(Boolean).map(esc).join(" · ")}</div></div><button class="btn link small" data-topic="${i.topicId}">Open</button></li>`).join("")}</ul>
-    ${hist.length?`<span class="label">Review and retests</span><ul class="list">${hist.map(x=>`<li><span>${esc(x.t)}</span><span class="muted small num">${shortD(x.d)}</span></li>`).join("")}</ul>`:""}
-    ${c.status==="weak"?`<div class="row"><button class="btn small primary" data-rev="${esc(c.k)}">Mark reviewed</button><span class="muted small">after you've re-learned it</span></div>`:""}
-    <span class="label">Retest</span>${retestBox(c.k)}
    </div></details>`;
 }
 function vHub(v){
-  const cs=concepts(), cnt=k=>cs.filter(c=>c.status===k).length, open=viewArg&&viewArg.open;
+  const cs=concepts(), open=viewArg&&viewArg.open;
   v.innerHTML=`<div class="stack" style="gap:24px">
-   <div class="statusbar">${Object.keys(STATUS).map(k=>`<button type="button" data-hf="${k}" aria-pressed="${hubF===k}"><span class="num n">${cnt(k)}</span><span class="small">${STATUS[k][0]}</span></button>`).join("")}</div>
-   <section class="stack tight">
-    <input id="hub-q" type="search" placeholder="Search concepts" value="${esc(hubQ)}" aria-label="Search concepts">
-    <div class="sec-title"><h3 class="eyebrow" id="hub-h"></h3>${hubF!=="open"?`<button class="btn link small" data-hf="open">Show all open</button>`:""}</div>
-    <div class="clist" id="hub-list"></div>
-   </section>
-   <details class="panel"><summary>Content map</summary><div id="hub-map" style="margin-top:12px"></div></details>
+   <input id="hub-q" type="search" placeholder="Search concepts" value="${esc(hubQ)}" aria-label="Search concepts">
+   <div id="hub-body" class="stack" style="gap:28px"></div>
   </div>`;
+  const hay=c=>(c.name+" "+c.subject+" "+c.code+" "+c.items.map(i=>tname(i.topicId)+" "+(i.thought||"")+" "+(i.review||"")).join(" ")).toLowerCase();
   const draw=()=>{const q=hubQ.toLowerCase().trim();
-    const list=cs.filter(c=>q?true:hubF==="open"?c.status!=="verified":c.status===hubF).filter(c=>!q||(c.name+" "+c.subject+" "+c.code+" "+c.items.map(i=>tname(i.topicId)+" "+(i.thought||"")).join(" ")).toLowerCase().includes(q));
-    const top=!q&&hubF==="open"&&!hubAll&&!(open&&list.slice(6).some(c=>c.k===open)), shown=top?list.slice(0,6):list;
-    $("#hub-h").textContent=q?`${list.length} match${list.length===1?"":"es"}`:hubF==="open"?(top&&list.length>6?"Top 6 to study now":"Open concepts"):STATUS[hubF][0];
-    $("#hub-list").innerHTML=list.length?shown.map(c=>hubRow(c,open===c.k)).join("")+(top&&list.length>6?`<button class="btn link small" id="hub-all" style="align-self:flex-start">Show all ${list.length} open concepts</button>`:!q&&hubF==="open"&&hubAll&&list.length>6?`<button class="btn link small" id="hub-all" style="align-self:flex-start">Show top 6 only</button>`:""):`<p class="muted">${cs.length?"Nothing here.":"Log a practice session or import a full length to build this list."}</p>`;};
+    if(!cs.length){$("#hub-body").innerHTML=`<p class="muted">Log a practice session or import a full length to build this list.</p>`;return;}
+    if(q){const list=cs.filter(c=>hay(c).includes(q));
+      $("#hub-body").innerHTML=`<section class="stack tight"><h3 class="eyebrow">${list.length} match${list.length===1?"":"es"}</h3><div class="clist">${list.map(c=>hubRow(c,open===c.k)).join("")||`<p class="muted">Nothing here.</p>`}</div></section>`;return;}
+    $("#hub-body").innerHTML=HUB_SECS.map(k=>{const list=cs.filter(c=>c.sec===k), all=hubAll[k]||(open&&list.slice(5).some(c=>c.k===open)), shown=all?list:list.slice(0,5);
+      return `<section class="stack tight"><div class="sec-title"><h3 class="eyebrow">${SEC_NAME[k]}</h3><span class="muted small num">${list.length} concept${list.length===1?"":"s"}</span></div>
+       ${list.length?`<div class="clist">${shown.map(c=>hubRow(c,open===c.k)).join("")}</div>${list.length>5?`<button class="btn link small" data-hall="${k}" style="align-self:flex-start">${all?"Show top 5 only":`Show all ${list.length}`}</button>`:""}`:`<p class="muted small">No misses logged here yet.</p>`}</section>`;}).join("")
+      +(()=>{const other=cs.filter(c=>!HUB_SECS.includes(c.sec));return other.length?`<section class="stack tight"><h3 class="eyebrow">No section</h3><div class="clist">${other.map(c=>hubRow(c,open===c.k)).join("")}</div></section>`:"";})();};
   draw();
   bindCommon(v);
   $("#hub-q").oninput=e=>{hubQ=e.target.value;draw();};
-  $("#hub-list").addEventListener("click",e=>{if(e.target.id==="hub-all"){hubAll=!hubAll;draw();}});
-  v.querySelectorAll("[data-hf]").forEach(b=>b.onclick=()=>{hubF=hubF===b.dataset.hf?"open":b.dataset.hf;render();});
-  v.addEventListener("click",e=>{const r=e.target.closest("[data-rev]");if(r){markReviewed(r.dataset.rev);toast("Marked reviewed. Retest it in a day or two.");go("hub",{open:r.dataset.rev});}});
-  vMap($("#hub-map"));
+  $("#hub-body").addEventListener("click",e=>{const b=e.target.closest("[data-hall]");if(b){hubAll[b.dataset.hall]=!hubAll[b.dataset.hall];draw();}});
   if(open){const d=v.querySelector("details.crow[open]");if(d)setTimeout(()=>d.scrollIntoView({block:"start"}),0);}
 }
 
