@@ -238,7 +238,7 @@ details.panel[open]>summary{margin-bottom:12px}
     <button class="btn small" id="loadFailDl">Download saved data</button>
   </div>
   <div id="sampleNote" class="notice" hidden>
-    <span>Example records. Your first save replaces them.</span>
+    <span>Example records. Your first save replaces them.</span><span id="copyOffer"></span>
     <button class="btn small" id="clearSample">Clear</button>
   </div>
   <nav class="tabs" role="tablist" id="tabs"></nav>
@@ -430,8 +430,10 @@ function keepCopy(raw,tag){try{if(!raw)return;const P=JSON.parse(raw);if(P.sampl
   const put=()=>localStorage.setItem(k,raw);
   try{put();}catch(e){copyList().slice(3).forEach(x=>localStorage.removeItem(x));try{put();}catch(e2){}}
   const days=[...new Set(copyList().map(x=>x.slice(COPY_PREFIX.length,COPY_PREFIX.length+10)))];days.slice(7).forEach(d=>copyList().filter(x=>x.startsWith(COPY_PREFIX+d)).forEach(x=>localStorage.removeItem(x)));}catch(e){}}
+/* what this page last read from or wrote to storage; if storage no longer matches, another tab or window changed it */
+let LAST_RAW=null;
 function load(){
-  let raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+  let raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}LAST_RAW=raw;
   if(raw){let P=null;try{P=JSON.parse(raw);}catch(e){}
     if(!P||typeof P!=="object"){LOAD_FAIL=raw;S=blank();return;}
     keepCopy(raw);
@@ -450,9 +452,13 @@ function load(){
 }
 let KNOWN=null;
 function save(){if(LOAD_FAIL){toast("Not saved: your saved data couldn't be read. Download it from the note at the top first.");return;}
+  /* never write over records this page didn't load (another tab, an older window, or real records behind example data) */
+  let cur=null;try{cur=localStorage.getItem(KEY);}catch(e){}
+  if(cur!==LAST_RAW){let real=false;try{const o=JSON.parse(cur||"null");real=!!(o&&!o.sample&&recCount(o));}catch(e){real=!!cur;}
+    if(real){keepCopy(cur,"other-"+Date.now());load();KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));render();toast("Your tracker was changed in another tab or window, so this page reloaded it. Redo your last change here.");return;}}
   /* never let sample data replace real saved records */
-  if(S.sample){try{const cur=JSON.parse(localStorage.getItem(KEY)||"null");if(cur&&!cur.sample&&recCount(cur))return;}catch(e){}}
-  if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
+  if(S.sample){try{const o=JSON.parse(cur||"null");if(o&&!o.sample&&recCount(o))return;}catch(e){}}
+  if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{const out=JSON.stringify(S);localStorage.setItem(KEY,out);LAST_RAW=out;}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
 function leaveSample(){ if(!S.sample) return; const keep={settings:S.settings,legacy:S.legacy,carsLab:S.carsLab||{cases:[],reports:[]},vocab:S.vocab||[]}; S=Object.assign(blank(),keep); }
 
 /* ================= example records ================= */
@@ -659,6 +665,8 @@ let view="today", viewArg=null;
 function go(v,arg){if(v!=="practice"&&PD&&PD.step==="done")PD=null;if(v==="retest"&&(!R||R.i>=R.queue.length))R=null;view=v;viewArg=arg??null;try{const h=ROUTES.includes(v)?"#"+v:"";if(h&&location.hash!==h)history.replaceState(null,"",h);}catch(e){}render();window.scrollTo({top:0});}
 function render(){
   $("#sampleNote").hidden=!S.sample||!!LOAD_FAIL; $("#loadFail").hidden=!LOAD_FAIL;
+  if(S.sample){const c=copyList().map(k=>{let n=0;try{n=recCount(JSON.parse(localStorage.getItem(k)));}catch(e){}return {k,n};}).filter(c=>c.n)[0];
+    $("#copyOffer").innerHTML=c?` <button class="btn small primary" data-copyoffer="${esc(c.k)}">Restore my records from ${esc(shortD(c.k.slice(COPY_PREFIX.length,COPY_PREFIX.length+10)))} (${c.n})</button>`:"";}
   const active={log:"practice",retest:"today",topic:"hub",map:"hub",logcars:"cars",lab:"cars",words:"cars"}[view]||view;
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" data-tab="${k}">${l}</button>`).join("");
   $("#menu").open=false;
@@ -669,6 +677,8 @@ $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");i
 $("#menu").addEventListener("click",e=>{const b=e.target.closest("[data-mgo]");if(b)go(b.dataset.mgo);});
 document.addEventListener("click",e=>{const m=$("#menu");if(m.open&&!m.contains(e.target))m.open=false;});
 $("#loadFailDl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([LOAD_FAIL||""],{type:"text/plain"}));a.download="mcat-tracker-saved-data-"+todayS()+".txt";document.body.appendChild(a);a.click();a.remove();};
+$("#copyOffer").onclick=e=>{const b=e.target.closest("[data-copyoffer]");if(!b)return;let t=null;try{t=localStorage.getItem(b.dataset.copyoffer);}catch(err){}if(!t)return;
+  try{const o=JSON.parse(t);S=Object.assign(blank(),o);delete S.sample;S.settings=Object.assign(blank().settings,S.settings);LOAD_FAIL=null;save();go("today");toast("Your records are back.");}catch(err){toast("That copy couldn't be read.");}};
 $("#clearSample").onclick=()=>{leaveSample();save();render();toast("Examples cleared.");};
 
 /* ================= TODAY ================= */
@@ -756,7 +766,8 @@ document.addEventListener("click",async e=>{const im=e.target.closest("[data-img
   ov.innerHTML=`<img src="${u}" alt="Question picture"><button class="btn small" type="button">Close</button>`;
   const close=()=>{ov.remove();document.removeEventListener("keydown",esc1);};const esc1=k=>{if(k.key==="Escape")close();};
   ov.onclick=close;document.addEventListener("keydown",esc1);document.body.appendChild(ov);ov.querySelector("button").focus();},true);
-const imgRefs=()=>new Set([...S.items,...S.cq,...(S.sessions||[]),...(S.carsLab?.cases||[])].flatMap(x=>x.imgs||[]));
+const imgRefs=()=>{const out=new Set([...S.items,...S.cq,...(S.sessions||[]),...(S.carsLab?.cases||[])].flatMap(x=>x.imgs||[]));
+  copyList().forEach(k=>{try{const o=JSON.parse(localStorage.getItem(k));[...(o.items||[]),...(o.cq||[]),...(o.sessions||[]),...(o.carsLab?.cases||[])].forEach(x=>(x.imgs||[]).forEach(i=>out.add(i)));}catch(e){}});return out;};
 /* remove stored pictures that no record uses (older than a day, so an unsaved form's pictures survive) */
 async function sweepImgs(){try{const keep=imgRefs(),old=Date.now()-864e5;for(const r of await IDB.all())if(!keep.has(r.id)&&r.created<old)await IDB.del(r.id);}catch(e){}}
 async function imgDump(){const out={},keep=imgRefs();if(!keep.size)return out;
@@ -2574,6 +2585,7 @@ function vWords(v){
 }
 
 /* ================= boot ================= */
+window.addEventListener("storage",e=>{if(e.key!==KEY||e.newValue===LAST_RAW)return;load();KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));render();toast("Updated with changes from another tab.");});
 load(); setTimeout(sweepImgs,3000); KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));
 const h0=(location.hash||"").slice(1); if(ROUTES.includes(h0)) view=h0;
 window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(ROUTES.includes(k)&&k!==view)go(k);});
