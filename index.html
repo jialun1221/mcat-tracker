@@ -233,6 +233,10 @@ details.panel[open]>summary{margin-bottom:12px}
     <h1>MCAT Tracker</h1>
     <details class="menu" id="menu"><summary aria-label="More">More</summary><div class="menu-pop"><button data-mgo="weekly">Weekly review</button><button data-mgo="records">All records</button><button data-mgo="settings">Settings and backup</button></div></details>
   </header>
+  <div id="loadFail" class="notice" hidden>
+    <span>Your saved data couldn't be read, so nothing will be saved for now. Download it and send it to Claude to recover.</span>
+    <button class="btn small" id="loadFailDl">Download saved data</button>
+  </div>
   <div id="sampleNote" class="notice" hidden>
     <span>Example records. Your first save replaces them.</span>
     <button class="btn small" id="clearSample">Clear</button>
@@ -416,15 +420,39 @@ function remapOutline(){
     const re=matchOutline(t.name,t.subject); t.outline=re&&OUT[re]&&OUT[re].sec===OUT[mapped].sec&&OUT[re].code===OUT[mapped].code?re:mapped; });
   S.settings.outlineV=2;
 }
+/* Safety net. Saved records are never replaced by sample data, and a copy of what was saved is kept
+   in this browser (one per day, last 7 days) before the page changes anything. */
+const COPY_PREFIX=KEY+"-copy-";let LOAD_FAIL=null;
+const recCount=o=>o?["items","cq","sessions","fls","passages"].reduce((n,k)=>n+((o[k]||[]).length||0),0):0;
+function copyList(){const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(COPY_PREFIX))out.push(k);}}catch(e){}return out.sort().reverse();}
+function keepCopy(raw,tag){try{if(!raw)return;const P=JSON.parse(raw);if(P.sample||!recCount(P))return;
+  const k=COPY_PREFIX+todayS()+(tag?"-"+tag:"");if(!tag&&localStorage.getItem(k)!=null)return;
+  const put=()=>localStorage.setItem(k,raw);
+  try{put();}catch(e){copyList().slice(3).forEach(x=>localStorage.removeItem(x));try{put();}catch(e2){}}
+  const days=[...new Set(copyList().map(x=>x.slice(COPY_PREFIX.length,COPY_PREFIX.length+10)))];days.slice(7).forEach(d=>copyList().filter(x=>x.startsWith(COPY_PREFIX+d)).forEach(x=>localStorage.removeItem(x)));}catch(e){}}
 function load(){
-  try{const raw=localStorage.getItem(KEY);if(raw){const P=JSON.parse(raw);const oldOutline=!(P.settings&&P.settings.outlineV>=2);S=Object.assign(blank(),P);S.settings=Object.assign(blank().settings,S.settings);if(oldOutline)remapOutline();S.settings.iv=Object.assign({no:1,partial:2,yes:5},S.settings.iv);S.topics.forEach(t=>{if(t.outline===undefined||(!t.outline&&outCode(t.name)))t.outline=matchOutline(t.name,t.subject);});fixKaplanTopics();[...S.passages,...S.cq,...(S.fls||[]).flatMap(f=>f.carsP||[])].forEach(x=>{if(DISC_MIGRATE[x.disc])x.disc=DISC_MIGRATE[x.disc];});return;}}catch(e){}
+  let raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+  if(raw){let P=null;try{P=JSON.parse(raw);}catch(e){}
+    if(!P||typeof P!=="object"){LOAD_FAIL=raw;S=blank();return;}
+    keepCopy(raw);
+    S=Object.assign(blank(),P);S.settings=Object.assign(blank().settings,S.settings);
+    /* upgrades below; if one fails, keep the records as they are rather than lose them */
+    try{const oldOutline=!(P.settings&&P.settings.outlineV>=2);if(oldOutline)remapOutline();}catch(e){console.error(e);}
+    try{S.settings.iv=Object.assign({no:1,partial:2,yes:5},S.settings.iv);}catch(e){console.error(e);}
+    try{S.topics.forEach(t=>{if(t.outline===undefined||(!t.outline&&outCode(t.name)))t.outline=matchOutline(t.name,t.subject);});}catch(e){console.error(e);}
+    try{fixKaplanTopics();}catch(e){console.error(e);}
+    try{[...S.passages,...S.cq,...(S.fls||[]).flatMap(f=>f.carsP||[])].forEach(x=>{if(DISC_MIGRATE[x.disc])x.disc=DISC_MIGRATE[x.disc];});}catch(e){console.error(e);}
+    return;}
   S=blank();
   try{const old=JSON.parse(localStorage.getItem(OLD_KEY)||"null");
     if(old){S.legacy.blocks=(old.blocks||[]).filter(b=>!b.sample);S.legacy.reads=old.reads||{};S.settings.testDate=(old.settings&&old.settings.testDate)||S.settings.testDate;}}catch(e){}
   if(!S.legacy.blocks.length) seedSample();
 }
 let KNOWN=null;
-function save(){if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
+function save(){if(LOAD_FAIL){toast("Not saved: your saved data couldn't be read. Download it from the note at the top first.");return;}
+  /* never let sample data replace real saved records */
+  if(S.sample){try{const cur=JSON.parse(localStorage.getItem(KEY)||"null");if(cur&&!cur.sample&&recCount(cur))return;}catch(e){}}
+  if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
 function leaveSample(){ if(!S.sample) return; const keep={settings:S.settings,legacy:S.legacy,carsLab:S.carsLab||{cases:[],reports:[]},vocab:S.vocab||[]}; S=Object.assign(blank(),keep); }
 
 /* ================= example records ================= */
@@ -630,7 +658,7 @@ const ROUTES=["today","practice","fl","hub","cars","weekly","records","settings"
 let view="today", viewArg=null;
 function go(v,arg){if(v!=="practice"&&PD&&PD.step==="done")PD=null;if(v==="retest"&&(!R||R.i>=R.queue.length))R=null;view=v;viewArg=arg??null;try{const h=ROUTES.includes(v)?"#"+v:"";if(h&&location.hash!==h)history.replaceState(null,"",h);}catch(e){}render();window.scrollTo({top:0});}
 function render(){
-  $("#sampleNote").hidden=!S.sample;
+  $("#sampleNote").hidden=!S.sample||!!LOAD_FAIL; $("#loadFail").hidden=!LOAD_FAIL;
   const active={log:"practice",retest:"today",topic:"hub",map:"hub",logcars:"cars",lab:"cars",words:"cars"}[view]||view;
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" data-tab="${k}">${l}</button>`).join("");
   $("#menu").open=false;
@@ -640,6 +668,7 @@ function render(){
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)go(b.dataset.tab);});
 $("#menu").addEventListener("click",e=>{const b=e.target.closest("[data-mgo]");if(b)go(b.dataset.mgo);});
 document.addEventListener("click",e=>{const m=$("#menu");if(m.open&&!m.contains(e.target))m.open=false;});
+$("#loadFailDl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([LOAD_FAIL||""],{type:"text/plain"}));a.download="mcat-tracker-saved-data-"+todayS()+".txt";document.body.appendChild(a);a.click();a.remove();};
 $("#clearSample").onclick=()=>{leaveSample();save();render();toast("Examples cleared.");};
 
 /* ================= TODAY ================= */
@@ -1762,7 +1791,9 @@ function vSettings(v){
     <p class="sub">Data lives in this browser only.</p>
     <div class="row"><button class="btn primary" id="s-export">Download backup</button><button class="btn" id="s-copy">Copy backup text</button></div>
     <label class="f">Restore from a backup file<input type="file" id="s-file" accept=".json,application/json"></label>
-    <details><summary>Or paste backup text</summary><div class="stack" style="margin-top:8px"><textarea id="s-paste"></textarea><button class="btn small" id="s-import" style="align-self:flex-start">Restore pasted backup</button></div></details></section>
+    <details><summary>Or paste backup text</summary><div class="stack" style="margin-top:8px"><textarea id="s-paste"></textarea><button class="btn small" id="s-import" style="align-self:flex-start">Restore pasted backup</button></div></details>
+    ${(()=>{const cs=copyList().map(k=>{let n=0;try{n=recCount(JSON.parse(localStorage.getItem(k)));}catch(e){}const d=k.slice(COPY_PREFIX.length);return {k,n,label:shortD(d.slice(0,10))+(d.length>10?" (before a restore or delete)":"")};});
+      return cs.length?`<details><summary>Automatic copies in this browser (${cs.length})</summary><ul class="list" style="margin-top:6px">${cs.map(c=>`<li><span>${esc(c.label)} <span class="muted small">· ${c.n} records</span></span><button class="btn small" data-copyres="${esc(c.k)}">Restore</button></li>`).join("")}</ul><p class="small muted">Kept for 7 days. Restoring one first keeps a copy of what's here now.</p></details>`:"";})()}</section>
   <section class="panel stack"><h2>Start fresh</h2>
     ${confirmReset?`<div class="row"><button class="btn danger" id="s-yes2">Yes, delete everything</button><button class="btn" id="s-no2">Cancel</button></div>`:`<button class="btn danger" id="s-reset" style="align-self:flex-start">Delete all data…</button>`}</section></div>`;
   $("#s-save").onclick=()=>{S.settings.testDate=$("#s-date").value||"2027-02-12";S.settings.target=$("#s-target").value?Math.min(528,Math.max(472,+$("#s-target").value)):"";S.settings.iv={no:Math.max(1,+$("#s-no").value||1),partial:Math.max(1,+$("#s-part").value||2),yes:Math.max(1,+$("#s-yes").value||5)};save();render();toast("Saved.");};
@@ -1771,12 +1802,13 @@ function vSettings(v){
   $("#s-export").onclick=()=>{try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data()],{type:"application/json"}));a.download="mcat-tracker-backup-"+todayS()+".json";document.body.appendChild(a);a.click();a.remove();toast("If no file appeared, use Copy backup text instead.");}catch(e){if(e!=="wait")toast("Download was blocked. Use Copy backup text.");}};
   $("#s-copy").onclick=()=>{let d;try{d=data();}catch(e){return;}copy(d,"Backup copied. Paste it into a note or email to yourself.");};
   const restore=txt=>{try{const o=JSON.parse(txt);
-      if(o.version===2||o.items){S=Object.assign(blank(),o);delete S.app;delete S.exported;delete S.version;delete S.images;if(o.images)imgRestore(o.images).then(n=>{if(n)render();});S.settings=Object.assign(blank().settings,{outlineV:0},o.settings||{});if(!(S.settings.outlineV>=2))remapOutline();}
+      if(o.version===2||o.items){try{keepCopy(localStorage.getItem(KEY),"before-"+Date.now());}catch(e){}S=Object.assign(blank(),o);delete S.app;delete S.exported;delete S.version;delete S.images;delete S.sample;if(o.images)imgRestore(o.images).then(n=>{if(n)render();});S.settings=Object.assign(blank().settings,{outlineV:0},o.settings||{});if(!(S.settings.outlineV>=2))remapOutline();}
       else if(Array.isArray(o.blocks)){S.legacy.blocks=o.blocks.filter(b=>!b.sample);S.legacy.reads=o.reads||{};}
-      else throw 0; S.v=2; save();render();toast("Backup restored.");}catch(e){toast("That doesn't look like a tracker backup. Check you copied all of it.");}};
+      else throw 0; S.v=2; LOAD_FAIL=null; save();render();toast("Backup restored.");}catch(e){toast("That doesn't look like a tracker backup. Check you copied all of it.");}};
+  v.querySelectorAll("[data-copyres]").forEach(b=>b.onclick=()=>{let t=null;try{t=localStorage.getItem(b.dataset.copyres);}catch(e){}if(t)restore(t);});
   $("#s-file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f);};
   $("#s-import").onclick=()=>restore($("#s-paste").value);
-  if(confirmReset){$("#s-yes2").onclick=()=>{const leg=S.legacy;S=blank();S.legacy=leg;confirmReset=false;save();render();toast("All records deleted.");};$("#s-no2").onclick=()=>{confirmReset=false;render();};}
+  if(confirmReset){$("#s-yes2").onclick=()=>{try{keepCopy(localStorage.getItem(KEY),"before-"+Date.now());}catch(e){}const leg=S.legacy;S=blank();S.legacy=leg;confirmReset=false;save();render();toast("All records deleted.");};$("#s-no2").onclick=()=>{confirmReset=false;render();};}
   else $("#s-reset").onclick=()=>{confirmReset=true;render();};
 }
 
