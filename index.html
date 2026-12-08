@@ -1058,13 +1058,17 @@ function carsRecent(){
   return r.sort((a,b)=>a.d<b.d?1:-1);
 }
 function vCars(v){
-  const A=carsAnalysis(), W=carsWeak(), rec=carsRecent();
+  const A=carsAnalysis(), cr=todaysReading(), W=carsWeak(), rec=carsRecent();
   const n=A.timed.length, weak=A.ds.slice(0,3), hs=sentenceList();
   const since=addDays(todayS(),-14), acc=(()=>{let q=0,c=0;S.passages.filter(p=>!p.readingOnly&&p.outOf&&p.date>=since).forEach(p=>{q+=+p.outOf;c+=+p.score;});(S.sessions||[]).filter(s=>s.sec==="CARS"&&s.date>=since&&s.total&&s.correct!=null).forEach(s=>{q+=s.total;c+=s.correct;});return q>=5?{q,c}:null;})();
   v.innerHTML=`<div class="stack" style="gap:24px">
   <div class="row"><button class="btn primary big" data-lc="passage">Log a passage</button><button class="btn link" data-lc="q">Log a question</button></div>
+  <section class="stack tight"><h3 class="eyebrow">Today's reading</h3>
+    <div class="ptxt"><b>One ${esc(cr.disc.toLowerCase())} article</b></div>
+    <div class="row">${siteLinks(cr.disc)}</div>
+  </section>
   <section class="stack tight"><h3 class="eyebrow">Recurring weaknesses</h3>
-    ${W.length?insightList(W.slice(0,3)):`<p class="muted small">Not enough data yet. Log passages and missed questions, or import a full length.</p>`}
+    ${W.length?insightList(W.slice(0,3),true):`<p class="muted small">Not enough data yet. Log passages and missed questions, or import a full length.</p>`}
   </section>
   <div class="notice" style="margin:0"><span><b>Pattern finder</b> <span class="muted">· ${(S.carsLab?.cases||[]).length} passage${(S.carsLab?.cases||[]).length===1?"":"s"} saved${S.carsLab?.reports?.length?` · last report ${shortD(S.carsLab.reports[S.carsLab.reports.length-1].date)}`:""}</span><br><span class="muted small">Claude finds what keeps going wrong in passages under 50%.</span></span><button class="btn small" data-go="lab">Open</button></div>
   ${dictPanel()}
@@ -1073,15 +1077,9 @@ function vCars(v){
   </section>
   <details class="panel"><summary>Detailed stats</summary><div class="grid2" style="margin-top:12px">
       <div class="stack tight"><span class="label">By AAMC skill</span>${Object.keys(A.sk).length?(()=>{const tot=Object.values(A.sk).reduce((a,b)=>a+b,0);return `<ul class="list">${CARS_SKILLS.map(([g,pct])=>`<li><span>${g}</span><span class="num muted">${A.sk[g]||0} missed · ${Math.round((A.sk[g]||0)/tot*100)}% of misses (test ${pct})</span></li>`).join("")}</ul>`;})():`<p class="muted">—</p>`}</div>
-      <div class="stack tight"><span class="label">By passage order (full lengths)</span>${(()=>{const os=orderStats();if(!os.length)return `<p class="muted">Fill the CARS passages table in a full length.</p>`;const part=(a,b)=>{const xs=os.filter(o=>o.i>=a&&o.i<b);const q=xs.reduce((s,o)=>s+o.q,0),w=xs.reduce((s,o)=>s+o.w,0);return q?Math.round((q-w)/q*100)+"%":"—";};return `<ul class="list"><li><span>Passages 1–3</span><span class="num muted">${part(0,3)}</span></li><li><span>4–6</span><span class="num muted">${part(3,6)}</span></li><li><span>7–9</span><span class="num muted">${part(6,99)}</span></li></ul>`;})()}</div>
-      <div class="stack tight"><span class="label">Traps</span>${A.traps.length?`<ul class="list">${A.traps.slice(0,4).map(t=>`<li><span>${esc(CARS_TRAPS[t.k])}</span><span class="num muted">${t.n} in ${t.np} passage${t.np>1?"s":""}</span></li>`).join("")}</ul>`:`<p class="muted">—</p>`}</div>
       <div class="stack tight"><span class="label">Passage types you miss most</span>${weak.length?`<ul class="list">${weak.map(d=>`<li><div class="main"><b>${esc(d.k)}</b><div class="muted" style="font-size:.82rem">${d.n?`${d.n} passage${d.n>1?"s":""}`:"from full lengths"}${d.pct!=null?` · avg ${Math.round(d.pct*100)}%`:""}${d.avgMin?` · ${d.avgMin.toFixed(1)} min`:""} · ${d.miss} missed</div></div></li>`).join("")}</ul>`:`<p class="muted">—</p>`}</div>
-      <div class="stack tight"><span class="label">Where you get stuck</span>${A.snags.length?`<ul class="list">${A.snags.slice(0,4).map(([k,c])=>`<li><span>${esc(k)}</span><span class="num muted">${c} of ${n}</span></li>`).join("")}</ul>`:`<p class="muted">Tag "where I got stuck" when logging a passage.</p>`}</div>
       <div class="stack tight"><span class="label">Question types you miss</span>${A.qtypes.length?`<ul class="list">${A.qtypes.slice(0,4).map(([k,c])=>`<li><span>${esc(k)}</span><span class="num muted">${c}</span></li>`).join("")}</ul>`:`<p class="muted">—</p>`}</div>
-      <div class="stack tight"><span class="label">Humanities vs. social sciences</span>${Object.keys(A.grp).length?`<ul class="list">${["Humanities","Social sciences"].filter(g=>A.grp[g]).map(g=>`<li><span>${g}</span><span class="num muted">${Math.round(A.grp[g].sc/A.grp[g].of*100)}% · ${A.grp[g].n} passage${A.grp[g].n>1?"s":""}</span></li>`).join("")}</ul>`:`<p class="muted">—</p>`}</div>
-      <div class="stack tight"><span class="label">By style</span>${A.styles.length?`<ul class="list">${A.styles.slice(0,4).map(x=>`<li><span>${esc(x.k)}</span><span class="num muted">${x.pct!=null?Math.round(x.pct*100)+"% · ":""}${x.n} passage${x.n>1?"s":""}</span></li>`).join("")}</ul>`:`<p class="muted">Tag a style when logging a passage.</p>`}</div>
   </div></details>
-  <details class="panel"><summary>Passages (${S.passages.length})</summary><div style="margin-top:8px">${passageList(S.passages.slice().sort((a,b)=>a.date<b.date?1:-1))}</div></details>
   <details class="panel"><summary>Hard sentences</summary><div class="stack">
     ${hs.length?`<ul class="list">${hs.map(({s,p})=>`<li><div class="main">${esc(s)}<div class="muted" style="font-size:.8rem">${esc(p.title||p.disc)}</div></div><button class="btn small" data-hs="${esc(s)}">Copy for breakdown</button></li>`).join("")}</ul>`:`<p class="muted">Paste sentences you didn't understand when you log a passage. They'll collect here.</p>`}
     <details><summary>Common CARS sentence patterns</summary><ul class="list" style="margin-top:6px">${SENTENCE_PATTERNS.map(([t,ex,how])=>`<li><div class="main"><b>${esc(t)}</b><div style="font-size:.88rem;font-style:italic;margin-top:2px">${esc(ex)}</div><div class="sub">${esc(how)}</div></div></li>`).join("")}</ul></details>
@@ -2504,15 +2502,21 @@ function bindNotesPanel(root,ctx,getEntries,apply){
 
 /* ================= DICTIONARY (CARS words) =================
    Lookups use the free Free Dictionary API (api.dictionaryapi.dev, Wiktionary data): no key, no cost.
-   Saved words live in S.vocab = [{id,word,pos,def,ex,src,date,streak,last,known}]. */
+   Saved words live in S.vocab = [{id,word,pos,def,ex,src,date,streak,last,known}].
+   Every word found by a lookup is saved automatically (once per word) with its first meaning;
+   "Use this meaning" swaps in the meaning that fits the passage. */
 const DICT_URL=w=>`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(w)}`;
 const MW_URL=w=>`https://www.merriam-webster.com/dictionary/${encodeURIComponent(w)}`;
 const vocab=()=>(S.vocab=S.vocab||[]);
-let DICT={q:"",busy:false,res:null,err:"",src:""};
+let DICT={q:"",busy:false,res:null,err:"",src:"",vid:null};
+const vocabWord=w=>vocab().find(x=>x.word.toLowerCase()===String(w).toLowerCase());
+function dictKeep(res){const m=res.means[0],d=m.defs[0];let e=vocabWord(res.word);
+  if(!e){e={id:uid(),word:res.word,pos:m.pos,def:d.def,ex:d.ex,src:"",date:todayS(),streak:0,last:null,known:false};vocab().push(e);save();}
+  DICT.vid=e.id;DICT.src=e.src||"";}
 async function dictLookup(word){
   const w=word.trim().toLowerCase().replace(/[^a-z\s'-]/g,"").replace(/\s+/g," ");
   if(!w){DICT.err="Type a word first.";DICT.res=null;return;}
-  DICT.q=w;DICT.busy=true;DICT.err="";DICT.res=null;render();
+  DICT.q=w;DICT.busy=true;DICT.err="";DICT.res=null;DICT.vid=null;render();
   try{const r=await fetch(DICT_URL(w));
     if(r.status===404){DICT.err="not-found";}
     else if(!r.ok){DICT.err="down";}
@@ -2520,12 +2524,12 @@ async function dictLookup(word){
       (Array.isArray(data)?data:[]).forEach(en=>(en.meanings||[]).forEach(m=>{const ds=(m.definitions||[]).slice(0,3).map(d=>({def:String(d.definition||""),ex:String(d.example||"")})).filter(d=>d.def);
         if(ds.length)means.push({pos:String(m.partOfSpeech||""),defs:ds,syn:(m.synonyms||[]).slice(0,5).map(String)});}));
       const ph=(data[0]&&(data[0].phonetic||(data[0].phonetics||[]).map(p=>p.text).find(Boolean)))||"";
-      if(!means.length)DICT.err="not-found";else DICT.res={word:String(data[0].word||w),ph:String(ph),means:means.slice(0,4)};}
+      if(!means.length)DICT.err="not-found";else{DICT.res={word:String(data[0].word||w),ph:String(ph),means:means.slice(0,4)};dictKeep(DICT.res);}}
   }catch(e){DICT.err="down";}
   DICT.busy=false;if(view==="cars")render();
 }
 function dictPanel(){
-  const n=vocab().length, saved=new Set(vocab().map(x=>x.word.toLowerCase()+"|"+x.def));
+  const n=vocab().length, saved=new Set(vocab().map(x=>x.word.toLowerCase()+"|"+x.def)), recent=vocab().slice(-8).reverse();
   const R=DICT.res;
   return `<section class="stack tight" id="dict"><div class="sec-title"><h3 class="eyebrow">Dictionary</h3>${n?`<button class="btn link small" data-go="words">My words (${n})</button>`:""}</div>
     <form class="row" id="dict-f" autocomplete="off"><input id="dict-q" type="search" value="${esc(DICT.q)}" placeholder="Look up a word from a passage" aria-label="Word to look up" style="flex:1;min-width:160px"><button class="btn" ${DICT.busy?"disabled":""}>${DICT.busy?"Looking up…":"Look up"}</button></form>
@@ -2534,18 +2538,22 @@ function dictPanel(){
       :DICT.err?`<p class="muted small" style="margin:0">${esc(DICT.err)}</p>`:""}
     ${R?`<div class="panel stack tight dict-res">
       <div><b style="font-size:1.1rem">${esc(R.word)}</b>${R.ph?` <span class="muted">${esc(R.ph)}</span>`:""}</div>
-      ${R.means.map((m,i)=>`<div class="stack tight"><span class="label">${esc(m.pos)}</span><ol class="dict-defs">${m.defs.map((d,j)=>{const on=saved.has(R.word.toLowerCase()+"|"+d.def);return `<li><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div>${esc(d.def)}${d.ex?`<div class="muted small"><i>"${esc(d.ex)}"</i></div>`:""}</div>${on?`<span class="muted small" style="white-space:nowrap">Saved</span>`:`<button class="btn small" data-dsave="${i}.${j}" style="white-space:nowrap">Save</button>`}</div></li>`;}).join("")}</ol>${m.syn.length?`<div class="muted small">Similar: ${esc(m.syn.join(", "))}</div>`:""}</div>`).join("")}
+      ${R.means.map((m,i)=>`<div class="stack tight"><span class="label">${esc(m.pos)}</span><ol class="dict-defs">${m.defs.map((d,j)=>{const on=saved.has(R.word.toLowerCase()+"|"+d.def);return `<li><div class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div>${esc(d.def)}${d.ex?`<div class="muted small"><i>"${esc(d.ex)}"</i></div>`:""}</div>${on?`<span class="muted small" style="white-space:nowrap">Saved meaning</span>`:`<button class="btn small" data-dsave="${i}.${j}" style="white-space:nowrap">Use this meaning</button>`}</div></li>`;}).join("")}</ol>${m.syn.length?`<div class="muted small">Similar: ${esc(m.syn.join(", "))}</div>`:""}</div>`).join("")}
       <label class="f">Where you saw it (optional)<input id="dict-src" value="${esc(DICT.src)}" placeholder="e.g. Kaplan FL 2 · P5, or the sentence"></label>
-      <span class="muted small">Definitions from Wiktionary via the Free Dictionary API. Save the meaning that fits the passage.</span></div>`:""}
+      <span class="muted small">Saved to your word list. Definitions from Wiktionary via the Free Dictionary API. If another meaning fits the passage better, pick it.</span></div>`:""}
+    ${recent.length?`<div class="stack tight"><span class="label">Words you've looked up</span><ul class="list">${recent.map(w=>`<li><div class="main"><b>${esc(w.word)}</b>${w.pos?` <span class="muted small">${esc(w.pos)}</span>`:""}<div class="small">${esc(w.def)}</div>${w.src?`<div class="muted small">${esc(w.src)}</div>`:""}</div><span class="muted small num">${shortD(w.date)}</span></li>`).join("")}</ul>${n>recent.length?`<button class="btn link small" data-go="words" style="align-self:flex-start">See all ${n} words</button>`:""}</div>`:""}
   </section>`;
 }
 function bindDict(v){
   const f=v.querySelector("#dict-f");if(!f)return;
   f.addEventListener("submit",e=>{e.preventDefault();DICT.src="";dictLookup(f.querySelector("#dict-q").value);});
-  const s=v.querySelector("#dict-src");if(s)s.addEventListener("input",()=>DICT.src=s.value);
+  const cur=()=>vocab().find(x=>x.id===DICT.vid)||(DICT.res&&vocabWord(DICT.res.word));
+  const s=v.querySelector("#dict-src");if(s){s.addEventListener("input",()=>DICT.src=s.value);
+    s.addEventListener("change",()=>{const e=cur();if(e){e.src=s.value.trim();save();render();}});}
   v.querySelectorAll("[data-dsave]").forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.dsave.split(".").map(Number),m=DICT.res.means[i],d=m.defs[j];
-    vocab().push({id:uid(),word:DICT.res.word,pos:m.pos,def:d.def,ex:d.ex,src:(DICT.src||"").trim(),date:todayS(),streak:0,last:null,known:false});
-    save();toast(`Saved "${DICT.res.word}".`);render();});
+    let e=cur();if(!e){e={id:uid(),word:DICT.res.word,src:"",date:todayS(),streak:0,last:null,known:false};vocab().push(e);DICT.vid=e.id;}
+    Object.assign(e,{pos:m.pos,def:d.def,ex:d.ex});if(s)e.src=(DICT.src||"").trim();
+    save();toast(`Saved this meaning of "${DICT.res.word}".`);render();});
 }
 /* My words: list + a short quiz. A word counts as known after 2 "Knew it" in a row on different days. */
 let WQ=null;
