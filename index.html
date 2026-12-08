@@ -58,6 +58,7 @@ nav.tabs .dot{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;
 .btn.big{padding:10px 18px;font-size:.92rem}
 .btn.small{padding:4px 10px;font-size:.8rem}
 .btn.link{border:0;background:none;padding:2px 0;color:var(--accent);text-decoration:underline}
+#syncChip{margin-left:auto;text-decoration:none;color:var(--ink-3)}#syncChip[data-s=error],#syncChip[data-s=conflict]{color:var(--no)}
 .btn.danger{color:var(--no);border-color:var(--no)}
 .btn:disabled{opacity:.45;cursor:default}
 .fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;box-shadow:0 2px 10px rgba(0,0,0,.2)}
@@ -231,14 +232,16 @@ details.panel[open]>summary{margin-bottom:12px}
 <div class="wrap">
   <header class="top">
     <h1>MCAT Tracker</h1>
+    <button class="btn link small" id="syncChip" hidden></button>
     <details class="menu" id="menu"><summary aria-label="More">More</summary><div class="menu-pop"><button data-mgo="weekly">Weekly review</button><button data-mgo="records">All records</button><button data-mgo="settings">Settings and backup</button></div></details>
   </header>
+  <div id="syncNote" class="notice" hidden></div>
   <div id="loadFail" class="notice" hidden>
     <span>Your saved data couldn't be read, so nothing will be saved for now. Download it and send it to Claude to recover.</span>
     <button class="btn small" id="loadFailDl">Download saved data</button>
   </div>
   <div id="sampleNote" class="notice" hidden>
-    <span>Example records. Your first save replaces them.</span>
+    <span>Example records. Your first save replaces them.</span><span id="copyOffer"></span>
     <button class="btn small" id="clearSample">Clear</button>
   </div>
   <nav class="tabs" role="tablist" id="tabs"></nav>
@@ -430,8 +433,10 @@ function keepCopy(raw,tag){try{if(!raw)return;const P=JSON.parse(raw);if(P.sampl
   const put=()=>localStorage.setItem(k,raw);
   try{put();}catch(e){copyList().slice(3).forEach(x=>localStorage.removeItem(x));try{put();}catch(e2){}}
   const days=[...new Set(copyList().map(x=>x.slice(COPY_PREFIX.length,COPY_PREFIX.length+10)))];days.slice(7).forEach(d=>copyList().filter(x=>x.startsWith(COPY_PREFIX+d)).forEach(x=>localStorage.removeItem(x)));}catch(e){}}
+/* what this page last read from or wrote to storage; if storage no longer matches, another tab or window changed it */
+let LAST_RAW=null;
 function load(){
-  let raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+  let raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}LAST_RAW=raw;
   if(raw){let P=null;try{P=JSON.parse(raw);}catch(e){}
     if(!P||typeof P!=="object"){LOAD_FAIL=raw;S=blank();return;}
     keepCopy(raw);
@@ -450,9 +455,13 @@ function load(){
 }
 let KNOWN=null;
 function save(){if(LOAD_FAIL){toast("Not saved: your saved data couldn't be read. Download it from the note at the top first.");return;}
+  /* never write over records this page didn't load (another tab, an older window, or real records behind example data) */
+  let cur=null;try{cur=localStorage.getItem(KEY);}catch(e){}
+  if(cur!==LAST_RAW){let real=false;try{const o=JSON.parse(cur||"null");real=!!(o&&!o.sample&&recCount(o));}catch(e){real=!!cur;}
+    if(real){keepCopy(cur,"other-"+Date.now());load();KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));render();toast("Your tracker was changed in another tab or window, so this page reloaded it. Redo your last change here.");return;}}
   /* never let sample data replace real saved records */
-  if(S.sample){try{const cur=JSON.parse(localStorage.getItem(KEY)||"null");if(cur&&!cur.sample&&recCount(cur))return;}catch(e){}}
-  if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
+  if(S.sample){try{const o=JSON.parse(cur||"null");if(o&&!o.sample&&recCount(o))return;}catch(e){}}
+  if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{const out=JSON.stringify(S);localStorage.setItem(KEY,out);LAST_RAW=out;syncSoon();}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
 function leaveSample(){ if(!S.sample) return; const keep={settings:S.settings,legacy:S.legacy,carsLab:S.carsLab||{cases:[],reports:[]},vocab:S.vocab||[]}; S=Object.assign(blank(),keep); }
 
 /* ================= example records ================= */
@@ -659,6 +668,8 @@ let view="today", viewArg=null;
 function go(v,arg){if(v!=="practice"&&PD&&PD.step==="done")PD=null;if(v==="retest"&&(!R||R.i>=R.queue.length))R=null;view=v;viewArg=arg??null;try{const h=ROUTES.includes(v)?"#"+v:"";if(h&&location.hash!==h)history.replaceState(null,"",h);}catch(e){}render();window.scrollTo({top:0});}
 function render(){
   $("#sampleNote").hidden=!S.sample||!!LOAD_FAIL; $("#loadFail").hidden=!LOAD_FAIL;
+  if(S.sample){const c=copyList().map(k=>{let n=0;try{n=recCount(JSON.parse(localStorage.getItem(k)));}catch(e){}return {k,n};}).filter(c=>c.n)[0];
+    $("#copyOffer").innerHTML=c?` <button class="btn small primary" data-copyoffer="${esc(c.k)}">Restore my records from ${esc(shortD(c.k.slice(COPY_PREFIX.length,COPY_PREFIX.length+10)))} (${c.n})</button>`:"";}
   const active={log:"practice",retest:"today",topic:"hub",map:"hub",logcars:"cars",lab:"cars",words:"cars"}[view]||view;
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" data-tab="${k}">${l}</button>`).join("");
   $("#menu").open=false;
@@ -669,6 +680,8 @@ $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");i
 $("#menu").addEventListener("click",e=>{const b=e.target.closest("[data-mgo]");if(b)go(b.dataset.mgo);});
 document.addEventListener("click",e=>{const m=$("#menu");if(m.open&&!m.contains(e.target))m.open=false;});
 $("#loadFailDl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([LOAD_FAIL||""],{type:"text/plain"}));a.download="mcat-tracker-saved-data-"+todayS()+".txt";document.body.appendChild(a);a.click();a.remove();};
+$("#copyOffer").onclick=e=>{const b=e.target.closest("[data-copyoffer]");if(!b)return;let t=null;try{t=localStorage.getItem(b.dataset.copyoffer);}catch(err){}if(!t)return;
+  try{const o=JSON.parse(t);S=Object.assign(blank(),o);delete S.sample;S.settings=Object.assign(blank().settings,S.settings);LOAD_FAIL=null;save();go("today");toast("Your records are back.");}catch(err){toast("That copy couldn't be read.");}};
 $("#clearSample").onclick=()=>{leaveSample();save();render();toast("Examples cleared.");};
 
 /* ================= TODAY ================= */
@@ -756,7 +769,8 @@ document.addEventListener("click",async e=>{const im=e.target.closest("[data-img
   ov.innerHTML=`<img src="${u}" alt="Question picture"><button class="btn small" type="button">Close</button>`;
   const close=()=>{ov.remove();document.removeEventListener("keydown",esc1);};const esc1=k=>{if(k.key==="Escape")close();};
   ov.onclick=close;document.addEventListener("keydown",esc1);document.body.appendChild(ov);ov.querySelector("button").focus();},true);
-const imgRefs=()=>new Set([...S.items,...S.cq,...(S.sessions||[]),...(S.carsLab?.cases||[])].flatMap(x=>x.imgs||[]));
+const imgRefs=()=>{const out=new Set([...S.items,...S.cq,...(S.sessions||[]),...(S.carsLab?.cases||[])].flatMap(x=>x.imgs||[]));
+  copyList().forEach(k=>{try{const o=JSON.parse(localStorage.getItem(k));[...(o.items||[]),...(o.cq||[]),...(o.sessions||[]),...(o.carsLab?.cases||[])].forEach(x=>(x.imgs||[]).forEach(i=>out.add(i)));}catch(e){}});return out;};
 /* remove stored pictures that no record uses (older than a day, so an unsaved form's pictures survive) */
 async function sweepImgs(){try{const keep=imgRefs(),old=Date.now()-864e5;for(const r of await IDB.all())if(!keep.has(r.id)&&r.created<old)await IDB.del(r.id);}catch(e){}}
 async function imgDump(){const out={},keep=imgRefs();if(!keep.size)return out;
@@ -1788,12 +1802,13 @@ function vSettings(v){
     <div class="fields"><label class="f">Couldn't<input type="number" min="1" id="s-no" value="${iv.no}"></label><label class="f">Partly<input type="number" min="1" id="s-part" value="${iv.partial}"></label><label class="f">Got it (new question)<input type="number" min="1" id="s-yes" value="${iv.yes}"></label></div>
     <button class="btn primary" id="s-save" style="align-self:flex-start">Save</button></section>
   <section class="panel stack"><h2>Backup</h2>
-    <p class="sub">Data lives in this browser only.</p>
+    <p class="sub">${SY.user?"Records are also synced to the cloud (below). A file backup is still a good idea now and then.":"Data lives in this browser only unless you turn on cloud sync below."}</p>
     <div class="row"><button class="btn primary" id="s-export">Download backup</button><button class="btn" id="s-copy">Copy backup text</button></div>
     <label class="f">Restore from a backup file<input type="file" id="s-file" accept=".json,application/json"></label>
     <details><summary>Or paste backup text</summary><div class="stack" style="margin-top:8px"><textarea id="s-paste"></textarea><button class="btn small" id="s-import" style="align-self:flex-start">Restore pasted backup</button></div></details>
     ${(()=>{const cs=copyList().map(k=>{let n=0;try{n=recCount(JSON.parse(localStorage.getItem(k)));}catch(e){}const d=k.slice(COPY_PREFIX.length);return {k,n,label:shortD(d.slice(0,10))+(d.length>10?" (before a restore or delete)":"")};});
       return cs.length?`<details><summary>Automatic copies in this browser (${cs.length})</summary><ul class="list" style="margin-top:6px">${cs.map(c=>`<li><span>${esc(c.label)} <span class="muted small">· ${c.n} records</span></span><button class="btn small" data-copyres="${esc(c.k)}">Restore</button></li>`).join("")}</ul><p class="small muted">Kept for 7 days. Restoring one first keeps a copy of what's here now.</p></details>`:"";})()}</section>
+  <section class="panel stack" id="syncPanel">${syncPanelHTML()}</section>
   <section class="panel stack"><h2>Start fresh</h2>
     ${confirmReset?`<div class="row"><button class="btn danger" id="s-yes2">Yes, delete everything</button><button class="btn" id="s-no2">Cancel</button></div>`:`<button class="btn danger" id="s-reset" style="align-self:flex-start">Delete all data…</button>`}</section></div>`;
   $("#s-save").onclick=()=>{S.settings.testDate=$("#s-date").value||"2027-02-12";S.settings.target=$("#s-target").value?Math.min(528,Math.max(472,+$("#s-target").value)):"";S.settings.iv={no:Math.max(1,+$("#s-no").value||1),partial:Math.max(1,+$("#s-part").value||2),yes:Math.max(1,+$("#s-yes").value||5)};save();render();toast("Saved.");};
@@ -1808,6 +1823,7 @@ function vSettings(v){
   v.querySelectorAll("[data-copyres]").forEach(b=>b.onclick=()=>{let t=null;try{t=localStorage.getItem(b.dataset.copyres);}catch(e){}if(t)restore(t);});
   $("#s-file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f);};
   $("#s-import").onclick=()=>restore($("#s-paste").value);
+  bindSyncPanel(v,restore);
   if(confirmReset){$("#s-yes2").onclick=()=>{try{keepCopy(localStorage.getItem(KEY),"before-"+Date.now());}catch(e){}const leg=S.legacy;S=blank();S.legacy=leg;confirmReset=false;save();render();toast("All records deleted.");};$("#s-no2").onclick=()=>{confirmReset=false;render();};}
   else $("#s-reset").onclick=()=>{confirmReset=true;render();};
 }
@@ -2573,12 +2589,185 @@ function vWords(v){
     S.vocab=vocab().filter(w=>w.id!==b.dataset.wrm);save();render();});
 }
 
+/* ================= cloud sync =================
+   Your records are uploaded to your own Firebase project after you sign in with Google, and
+   downloaded on your other devices. Safety rules:
+   - The cloud copy has a version number (rev). This browser remembers which version it last
+     matched and a fingerprint of the records at that moment.
+   - Upload only if the cloud is still at the version this browser last saw (checked inside a
+     transaction), so an older device can never write over newer cloud records.
+   - Download only if this browser has no changes since it last matched the cloud. If both
+     changed, nothing is replaced: you pick, and the other side is kept as a copy.
+   - Example records and unreadable saves are never uploaded.
+   - Before anything here replaces the records in this browser, a copy is kept (Settings > Backup).
+   - The cloud also keeps one copy per day for 14 days. */
+const FB_CONFIG={apiKey:"",authDomain:"",projectId:"",appId:""}; // filled in once the Firebase project exists
+const FB_VER="13.4.0", SYNC_KEY=KEY+"-sync", FBCFG_KEY=KEY+"-fbconfig", SYNC_IMGS_KEY=KEY+"-sync-imgs";
+const CHUNK=300000, IMG_CHUNK=700000, CLOUD_DAYS=14;
+const SY={user:null,ready:false,busy:false,again:false,status:"off",err:"",conflict:null,last:null,timer:null,lastPull:0,days:null};
+function hashStr(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (h2>>>0).toString(16).padStart(8,"0")+(h1>>>0).toString(16).padStart(8,"0")+":"+s.length;}
+function fbConfig(){if(FB_CONFIG.apiKey&&FB_CONFIG.projectId)return FB_CONFIG;try{const o=JSON.parse(localStorage.getItem(FBCFG_KEY)||"null");if(o&&o.apiKey&&o.projectId)return o;}catch(e){}return null;}
+function parseFbConfig(t){const g=k=>{const m=String(t).match(new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`));return m?m[1]:"";};
+  const o={apiKey:g("apiKey"),authDomain:g("authDomain"),projectId:g("projectId"),appId:g("appId"),storageBucket:g("storageBucket"),messagingSenderId:g("messagingSenderId")};
+  return o.apiKey&&o.projectId?o:null;}
+function syncState(){try{return JSON.parse(localStorage.getItem(SYNC_KEY)||"null");}catch(e){return null;}}
+function setSyncState(o){try{localStorage.setItem(SYNC_KEY,JSON.stringify(o));}catch(e){}}
+function sentImgs(uid){try{const o=JSON.parse(localStorage.getItem(SYNC_IMGS_KEY)||"null");return new Set(o&&o.uid===uid?o.ids:[]);}catch(e){return new Set();}}
+function markImgs(uid,set){try{localStorage.setItem(SYNC_IMGS_KEY,JSON.stringify({uid,ids:[...set]}));}catch(e){}}
+const devName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?"iPhone":/iPad/.test(u)?"iPad":/Android/.test(u)?"Android":/Mac/.test(u)?"Mac":/Windows/.test(u)?"Windows":"Computer";};
+const isReal=o=>!!(o&&typeof o==="object"&&!o.sample&&recCount(o)>0);
+const whenT=ms=>{if(!ms)return"";const d=new Date(ms),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+", "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});};
+
+/* the cloud layer: Firebase Auth (Google) + Firestore. Layout under users/{uid}:
+   (doc) {rev,hash,n,recs,size,at,device,day} · data/c{i} {d} · days/{date}_{i} {date,i,n,d,recs,at} · imgs/{id}_{i} {b,n,type} */
+let CLOUD=null;
+async function cloudInit(){
+  if(CLOUD)return CLOUD;
+  if(window.MCAT_CLOUD_MOCK){CLOUD=window.MCAT_CLOUD_MOCK;await CLOUD.init(u=>onSyncUser(u));return CLOUD;}
+  const cfg=fbConfig();if(!cfg)return null;
+  const base=`https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  const [A,AU,FS]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
+  const app=A.initializeApp(cfg), auth=AU.getAuth(app), db=FS.getFirestore(app);
+  const U=()=>auth.currentUser.uid, root=()=>FS.doc(db,"users",U()), sub=(c,id)=>FS.doc(db,"users",U(),c,id);
+  CLOUD={
+    async signIn(){const p=new AU.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+      try{await AU.signInWithPopup(auth,p);}catch(e){if(/popup-blocked|operation-not-supported/.test(e.code||""))await AU.signInWithRedirect(auth,p);else throw e;}},
+    signOut(){return AU.signOut(auth);},
+    async getMeta(){const s=await FS.getDoc(root());return s.exists()?s.data():null;},
+    async readData(meta){const parts=await Promise.all([...Array(meta.n).keys()].map(i=>FS.getDoc(sub("data","c"+i))));return parts.map(s=>s.exists()?s.data().d:"").join("");},
+    /* writes all chunks and the new meta only if the cloud is still at rev `base`; returns false if it moved on */
+    async commit(base,chunks,meta){return FS.runTransaction(db,async tx=>{const cur=await tx.get(root());const old=cur.exists()?cur.data():null;
+      if((old?old.rev:0)!==base)return false;
+      chunks.forEach((d,i)=>tx.set(sub("data","c"+i),{d}));for(let i=chunks.length;i<(old?old.n:0);i++)tx.delete(sub("data","c"+i));
+      tx.set(root(),meta);return true;});},
+    async putDay(date,chunks,info){const b=FS.writeBatch(db);chunks.forEach((d,i)=>b.set(sub("days",date+"_"+i),{date,i,n:chunks.length,d,...info}));await b.commit();
+      const old=await FS.getDocs(FS.query(FS.collection(db,"users",U(),"days"),FS.where("date","<",addDays(todayS(),-CLOUD_DAYS))));
+      if(!old.empty){const b2=FS.writeBatch(db);old.forEach(s=>b2.delete(s.ref));await b2.commit();}},
+    async listDays(){const q=await FS.getDocs(FS.query(FS.collection(db,"users",U(),"days"),FS.where("i","==",0)));
+      return q.docs.map(s=>{const o=s.data();return {date:o.date,n:o.n,recs:o.recs,at:o.at};}).sort((a,b)=>a.date<b.date?1:-1);},
+    async readDay(date,n){const parts=await Promise.all([...Array(n).keys()].map(i=>FS.getDoc(sub("days",date+"_"+i))));return parts.map(s=>s.exists()?s.data().d:"").join("");},
+    async putImg(id,bytes,type){const n=Math.max(1,Math.ceil(bytes.length/IMG_CHUNK));
+      for(let i=0;i<n;i++)await FS.setDoc(sub("imgs",id+"_"+i),{b:FS.Bytes.fromUint8Array(bytes.subarray(i*IMG_CHUNK,(i+1)*IMG_CHUNK)),n,type});},
+    async getImg(id){const f=await FS.getDoc(sub("imgs",id+"_0"));if(!f.exists())return null;const o=f.data(),parts=[o.b.toUint8Array()];
+      for(let i=1;i<o.n;i++){const s=await FS.getDoc(sub("imgs",id+"_"+i));if(!s.exists())return null;parts.push(s.data().b.toUint8Array());}
+      return new Blob(parts,{type:o.type||"image/jpeg"});},
+  };
+  AU.onAuthStateChanged(auth,u=>onSyncUser(u?{uid:u.uid,email:u.email||""}:null));
+  try{await AU.getRedirectResult(auth);}catch(e){}
+  return CLOUD;
+}
+function onSyncUser(u){SY.user=u;SY.ready=true;SY.days=null;if(u){SY.status="idle";syncNow();}else{SY.status="out";SY.conflict=null;}syncUI();}
+function syncSoon(ms){if(!SY.user)return;clearTimeout(SY.timer);SY.timer=setTimeout(syncNow,ms??2500);}
+async function syncNow(){
+  if(!SY.user||!CLOUD)return;if(SY.busy){SY.again=true;return;}
+  SY.busy=true;SY.again=false;SY.status="syncing";SY.err="";syncUI();
+  try{await syncOnce();if(SY.status==="syncing")SY.status="ok";}
+  catch(e){console.error(e);SY.status="error";SY.err=/offline|unavailable|network|Failed to fetch/i.test(String(e&&(e.code||e.message)))?"You're offline. It will sync when you're back online.":/permission/i.test(String(e&&(e.code||e.message)))?"The cloud refused access. Check the Firestore rules in Settings.":"Sync failed: "+String(e&&(e.code||e.message)||e).slice(0,120);}
+  SY.busy=false;syncUI();if(SY.again)syncSoon(500);
+}
+async function syncOnce(){
+  if(LOAD_FAIL){SY.status="error";SY.err="Not syncing: your saved data couldn't be read in this browser.";return;}
+  const uid=SY.user.uid;let raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+  let local=null;try{local=JSON.parse(raw||"null");}catch(e){}
+  const meta=await CLOUD.getMeta(), h=raw?hashStr(raw):"";let st=syncState();if(st&&st.uid!==uid)st=null;
+  SY.conflict=null;
+  if(!meta){if(isReal(local))await syncPush(0,raw,local);return;}            // cloud empty: upload real records only
+  if(st&&meta.rev===st.rev&&h===st.hash){SY.last=Date.now();return;}          // already in sync
+  if(raw&&h===meta.hash){setSyncState({uid,rev:meta.rev,hash:h});SY.last=Date.now();return;}  // same records on both sides
+  if(!isReal(local)){await syncPull(meta,raw);return;}                         // nothing real here (empty or examples): take the cloud
+  const dirty=!st||h!==st.hash;
+  if(st&&meta.rev===st.rev){                                                   // cloud unchanged since last match, this browser changed
+    if(!isReal(local)||(!recCount(local)&&meta.recs>0)){SY.conflict={meta,localRecs:recCount(local),first:false};SY.status="conflict";return;}
+    await syncPush(st.rev,raw,local);return;}
+  if(st&&meta.rev>st.rev&&!dirty){await syncPull(meta,raw);return;}          // cloud is newer, this browser unchanged
+  SY.conflict={meta,localRecs:recCount(local),first:!st};SY.status="conflict"; // both changed (or first link with records on both): ask
+}
+async function syncPush(base,raw,local){
+  if(!isReal(local))return;
+  await syncImgsUp(local);
+  const chunks=[];for(let i=0;i<raw.length;i+=CHUNK)chunks.push(raw.slice(i,i+CHUNK));
+  const h=hashStr(raw),meta={rev:base+1,hash:h,n:chunks.length,recs:recCount(local),size:raw.length,at:Date.now(),device:devName(),day:todayS()};
+  const ok=await CLOUD.commit(base,chunks,meta);
+  if(!ok){SY.again=true;return;}                                               // someone else uploaded first: start over and compare again
+  setSyncState({uid:SY.user.uid,rev:meta.rev,hash:h});SY.last=Date.now();
+  try{const k="mcat-sync-day-"+SY.user.uid;if(localStorage.getItem(k)!==todayS()){await CLOUD.putDay(todayS(),chunks,{recs:meta.recs,at:meta.at});localStorage.setItem(k,todayS());SY.days=null;}}catch(e){console.error(e);}
+}
+async function syncPull(meta,rawBefore,opts){
+  const data=await CLOUD.readData(meta);
+  if(hashStr(data)!==meta.hash)throw new Error("The cloud copy is incomplete. Try again in a minute.");
+  let P=null;try{P=JSON.parse(data);}catch(e){}if(!P||typeof P!=="object")throw new Error("The cloud copy couldn't be read.");
+  await syncImgsDown(P);
+  let cur=null;try{cur=localStorage.getItem(KEY);}catch(e){}
+  if(cur!==rawBefore){SY.again=true;return;}                                   // changed here while downloading: compare again
+  try{if(isReal(JSON.parse(cur||"null")))keepCopy(cur,(opts&&opts.tag)||"before-sync-"+Date.now());}catch(e){}
+  localStorage.setItem(KEY,data);setSyncState({uid:SY.user.uid,rev:meta.rev,hash:meta.hash});SY.last=Date.now();
+  load();KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));render();
+  if(rawBefore&&!(opts&&opts.quiet))toast("Updated with your latest records from the cloud.");
+}
+const recImgs=P=>new Set([...(P.items||[]),...(P.cq||[]),...(P.sessions||[]),...(P.carsLab?.cases||[])].flatMap(x=>x.imgs||[]));
+async function syncImgsUp(P){const uid=SY.user.uid,sent=sentImgs(uid),need=recImgs(P);let n=0;
+  for(const id of need){if(sent.has(id))continue;const r=await IDB.get(id).catch(()=>null);if(!r||!r.blob)continue;
+    await CLOUD.putImg(id,new Uint8Array(await r.blob.arrayBuffer()),r.blob.type||"image/jpeg");sent.add(id);if(++n%5===0)markImgs(uid,sent);}
+  markImgs(uid,sent);}
+async function syncImgsDown(P){const uid=SY.user.uid,sent=sentImgs(uid);
+  const ids=recImgs(P);
+  for(const id of ids){if(await IDB.get(id).catch(()=>null))continue;try{const b=await CLOUD.getImg(id);if(b){await IDB.put({id,blob:b,name:"",created:Date.now()});delete IMGURL[id];sent.add(id);}}catch(e){console.error(e);}}
+  markImgs(uid,sent);}
+/* conflict choices: both keep the other side as a copy in this browser */
+async function syncUseCloud(){const c=SY.conflict;if(!c)return;SY.busy=true;SY.status="syncing";syncUI();
+  try{const raw=localStorage.getItem(KEY);await syncPull(c.meta,raw,{tag:"before-cloud-"+Date.now()});SY.conflict=null;SY.status="ok";toast("Now using your cloud records. This device's version is under Settings > Backup > Automatic copies.");}
+  catch(e){SY.status="error";SY.err=String(e.message||e);}SY.busy=false;syncUI();}
+async function syncKeepLocal(){const c=SY.conflict;if(!c)return;SY.busy=true;SY.status="syncing";syncUI();
+  try{const cloudRaw=await CLOUD.readData(c.meta);keepCopy(cloudRaw,"cloud-"+Date.now());
+    const raw=localStorage.getItem(KEY);await syncPush(c.meta.rev,raw,JSON.parse(raw));SY.conflict=null;
+    if(SY.status==="syncing")SY.status="ok";toast("Uploaded this device's records. The cloud version is under Settings > Backup > Automatic copies.");}
+  catch(e){SY.status="error";SY.err=String(e.message||e);}SY.busy=false;syncUI();if(SY.again)syncSoon(500);}
+function syncUI(){
+  const chip=$("#syncChip");if(chip){const t={off:"",out:"",idle:"",syncing:"Syncing…",ok:"Synced",error:"Not synced",conflict:"Sync needs you"}[SY.status]||"";
+    chip.hidden=!t;chip.textContent=t;chip.dataset.s=SY.status;}
+  const n=$("#syncNote");if(n){const c=SY.conflict;n.hidden=!c;
+    if(c)n.innerHTML=`<span>${c.first?"This device and your cloud copy both have records.":"This device and your cloud copy were both changed since they last matched."} Cloud: <b>${c.meta.recs} records</b>, saved ${esc(whenT(c.meta.at))} on ${esc(c.meta.device||"another device")}. This device: <b>${c.localRecs} records</b>. Pick one to keep. The other is saved as a copy.</span>
+      <span class="row"><button class="btn small primary" id="syUseCloud">Use cloud records</button><button class="btn small" id="syKeepLocal">Keep this device's</button></span>`;}
+  if(view==="settings"){const p=$("#syncPanel");if(p)p.innerHTML=syncPanelHTML();}
+}
+function syncPanelHTML(){
+  const cfg=fbConfig()||window.MCAT_CLOUD_MOCK;
+  if(!cfg)return `<h2>Cloud sync</h2><p class="sub">Not set up yet. Paste your Firebase web app config here (the <code>firebaseConfig = {…}</code> block), or send it to Claude to build it in.</p>
+    <textarea id="sy-cfg" placeholder='const firebaseConfig = { apiKey: "…", authDomain: "…", projectId: "…", appId: "…" };'></textarea><button class="btn small" id="sy-cfgsave" style="align-self:flex-start">Save config</button>`;
+  if(!SY.ready)return `<h2>Cloud sync</h2><p class="sub">Loading…</p>`;
+  if(!SY.user)return `<h2>Cloud sync</h2><p class="sub">Sign in with Google to keep your records in the cloud and on all your devices. Records already in this browser are uploaded on first sign-in, never replaced without asking.</p><button class="btn primary" id="sy-in" style="align-self:flex-start">Sign in with Google</button>${SY.err?`<p class="small" style="color:var(--no)">${esc(SY.err)}</p>`:""}`;
+  const st=syncState(),msg={syncing:"Syncing…",ok:`Synced${SY.last?" at "+whenT(SY.last):""}.`,idle:"Checking…",error:SY.err||"Not synced.",conflict:"Waiting for you to pick a version (note at the top)."}[SY.status]||"";
+  const days=SY.days;
+  return `<h2>Cloud sync</h2><p class="sub">Signed in as <b>${esc(SY.user.email)}</b>. ${esc(msg)}${st&&st.uid===SY.user.uid?` <span class="muted small">Version ${st.rev}.</span>`:""}</p>
+    <div class="row"><button class="btn small" id="sy-now">Sync now</button><button class="btn small" id="sy-out">Sign out</button></div>
+    <details id="sy-days"${days?" open":""}><summary>Daily copies in the cloud</summary>${days?(days.length?`<ul class="list" style="margin-top:6px">${days.map(d=>`<li><span>${esc(shortD(d.date))} <span class="muted small">· ${d.recs} records</span></span><button class="btn small" data-dayres="${esc(d.date)}" data-dayn="${d.n}">Restore</button></li>`).join("")}</ul><p class="small muted">One a day, kept ${CLOUD_DAYS} days. Restoring one first keeps a copy of what's here now.</p>`:`<p class="small muted">None yet.</p>`):`<p class="small muted">Loading…</p>`}</details>`;
+}
+function bindSyncPanel(v,restoreText){
+  v.addEventListener("click",async e=>{const id=e.target.id;
+    if(id==="sy-cfgsave"){const o=parseFbConfig($("#sy-cfg").value);if(!o){toast("That doesn't look like a Firebase config. It needs apiKey and projectId.");return;}
+      localStorage.setItem(FBCFG_KEY,JSON.stringify(o));syncStart();syncUI();toast("Saved. Now sign in with Google.");}
+    else if(id==="sy-in"){SY.err="";try{await CLOUD.signIn();}catch(err){SY.err=/unauthorized-domain/.test(err.code||"")?"This site isn't on the Firebase sign-in list yet. Add it under Authentication > Settings > Authorized domains.":/popup-closed|cancelled/.test(err.code||"")?"":"Sign-in failed: "+(err.code||err.message);syncUI();}}
+    else if(id==="sy-out"){await CLOUD.signOut();}
+    else if(id==="sy-now"){syncNow();}
+    const r=e.target.closest("[data-dayres]");
+    if(r){r.disabled=true;try{const t=await CLOUD.readDay(r.dataset.dayres,+r.dataset.dayn);restoreText(t);}catch(err){toast("Couldn't load that copy.");r.disabled=false;}}});
+  v.addEventListener("toggle",e=>{if(e.target.id==="sy-days"&&e.target.open&&!SY.days&&CLOUD&&SY.user)CLOUD.listDays().then(d=>{SY.days=d;syncUI();}).catch(()=>{SY.days=[];syncUI();});},true);
+}
+async function syncStart(){try{if(await cloudInit())syncUI();}catch(e){console.error(e);SY.status="error";SY.err="Couldn't load sync. Check your connection.";SY.ready=true;syncUI();}}
+document.addEventListener("click",e=>{if(e.target.id==="syUseCloud")syncUseCloud();else if(e.target.id==="syKeepLocal")syncKeepLocal();else if(e.target.id==="syncChip")go("settings");});
+document.addEventListener("visibilitychange",()=>{if(!SY.user)return;if(document.visibilityState==="hidden"){clearTimeout(SY.timer);syncNow();}else if(Date.now()-SY.lastPull>10000){SY.lastPull=Date.now();syncNow();}});
+setInterval(()=>{if(SY.user&&document.visibilityState==="visible"&&!document.activeElement?.matches("input,textarea,select,[contenteditable]"))syncNow();},120000);
+
 /* ================= boot ================= */
+window.addEventListener("storage",e=>{if(e.key!==KEY||e.newValue===LAST_RAW)return;load();KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));render();toast("Updated with changes from another tab.");});
 load(); setTimeout(sweepImgs,3000); KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));
 const h0=(location.hash||"").slice(1); if(ROUTES.includes(h0)) view=h0;
 window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(ROUTES.includes(k)&&k!==view)go(k);});
 if(view==="retest") R=null;
 render();
+syncStart();
 </script>
 
 </body></html>
