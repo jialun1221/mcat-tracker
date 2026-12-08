@@ -1058,17 +1058,11 @@ function carsRecent(){
   return r.sort((a,b)=>a.d<b.d?1:-1);
 }
 function vCars(v){
-  const A=carsAnalysis(), cr=todaysReading(), W=carsWeak(), rec=carsRecent();
+  const A=carsAnalysis(), W=carsWeak(), rec=carsRecent();
   const n=A.timed.length, weak=A.ds.slice(0,3), hs=sentenceList();
   const since=addDays(todayS(),-14), acc=(()=>{let q=0,c=0;S.passages.filter(p=>!p.readingOnly&&p.outOf&&p.date>=since).forEach(p=>{q+=+p.outOf;c+=+p.score;});(S.sessions||[]).filter(s=>s.sec==="CARS"&&s.date>=since&&s.total&&s.correct!=null).forEach(s=>{q+=s.total;c+=s.correct;});return q>=5?{q,c}:null;})();
   v.innerHTML=`<div class="stack" style="gap:24px">
-  <div class="row"><button class="btn primary big" data-lc="passage">Log a passage</button><button class="btn link" data-lc="q">Log a question</button><button class="btn link" data-logread="${esc(cr.disc)}">Log an article I read</button></div>
-  <section class="stack tight"><h3 class="eyebrow">Today's reading</h3>
-    <div class="ptxt"><b>One ${esc(cr.disc.toLowerCase())} article</b></div>
-    <div class="pa">${esc(cr.task)}</div>
-    <span class="muted small">${cr.personal?`Because: ${esc(cr.why)}`:"Not enough CARS data yet for a personal objective."}</span>
-    <div class="row">${siteLinks(cr.disc)}</div>
-  </section>
+  <div class="row"><button class="btn primary big" data-lc="passage">Log a passage</button><button class="btn link" data-lc="q">Log a question</button></div>
   <section class="stack tight"><h3 class="eyebrow">Recurring weaknesses</h3>
     ${W.length?insightList(W.slice(0,3)):`<p class="muted small">Not enough data yet. Log passages and missed questions, or import a full length.</p>`}
   </section>
@@ -1912,7 +1906,7 @@ function vHome(v){
   const lf=(S.fls||[]).slice().sort((a,b)=>a.date<b.date?1:-1)[0], tot=lf?flTotal(lf):null, tg=+S.settings.target||0;
   const cf=carsFocus(), all=concepts(), cs=all.filter(c=>c.status==="weak"||c.status==="retestdue");
   const pr=cs.slice(0,cf?2:3).map(c=>({c})); if(cf) pr.push({cf});
-  const nn=needsNewItems(), due=dueItems(), cr=todaysReading(), site=SITES[Math.floor(parseD(todayS()).getTime()/DAY)%SITES.length];
+  const nn=needsNewItems(), due=dueItems();
   v.innerHTML=`<div class="home">
    <div class="hero">
      <div><div class="bignum num">${left}</div><div class="muted small">days to ${shortD(S.settings.testDate)}</div></div>
@@ -1926,7 +1920,6 @@ function vHome(v){
    <div class="lines">
      ${due.length?`<div class="line"><span><b>Retention checks</b> <span class="muted">· ${due.length} due</span></span><button class="btn small" data-go="retest">Start</button></div>`:""}
      ${(()=>{const rd=all.filter(c=>c.status==="retestdue"&&!c.cardDue&&!pr.some(p=>p.c&&p.c.k===c.k));return rd.length?`<div class="line"><span><b>Retest with new questions</b> <span class="muted">· ${esc(rd[0].name)}${rd.length>1?` +${rd.length-1}`:""}</span></span><button class="btn small" data-concept="${esc(rd[0].k)}">Open</button></div>`:"";})()}
-     ${cf?"":`<div class="line"><span><b>CARS</b> <span class="muted">· one ${esc(cr.disc.toLowerCase())} article</span><span class="pa" style="display:block">${esc(cr.task)}</span></span><a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/search?q=site%3A${site[1]}+${encodeURIComponent(cr.disc)}">Find one</a></div>`}
    </div>
    <div class="row"><button class="btn primary big" data-go="practice">Log practice</button><button class="btn big" data-go="hub">Review mistakes</button></div>
   </div>`;
