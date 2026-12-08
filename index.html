@@ -233,6 +233,7 @@ details.panel[open]>summary{margin-bottom:12px}
     <h1>MCAT Tracker</h1>
     <details class="menu" id="menu"><summary aria-label="More">More</summary><div class="menu-pop"><button data-mgo="weekly">Weekly review</button><button data-mgo="records">All records</button><button data-mgo="settings">Settings and backup</button></div></details>
   </header>
+  <div id="folderNote" class="notice" hidden></div>
   <div id="loadFail" class="notice" hidden>
     <span>Your saved data couldn't be read, so nothing will be saved for now. Download it and send it to Claude to recover.</span>
     <button class="btn small" id="loadFailDl">Download saved data</button>
@@ -458,7 +459,7 @@ function save(){if(LOAD_FAIL){toast("Not saved: your saved data couldn't be read
     if(real){keepCopy(cur,"other-"+Date.now());load();KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));render();toast("Your tracker was changed in another tab or window, so this page reloaded it. Redo your last change here.");return;}}
   /* never let sample data replace real saved records */
   if(S.sample){try{const o=JSON.parse(cur||"null");if(o&&!o.sample&&recCount(o))return;}catch(e){}}
-  if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{const out=JSON.stringify(S);localStorage.setItem(KEY,out);LAST_RAW=out;}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
+  if(KNOWN){const n=Date.now();[...S.items,...S.wins].forEach(x=>{if(!x.ts&&!KNOWN.has(x.id))x.ts=n;});}try{const out=JSON.stringify(S);localStorage.setItem(KEY,out);LAST_RAW=out;folderSoon();}catch(e){toast("Couldn't save in this browser. Check that site storage is allowed.");}}
 function leaveSample(){ if(!S.sample) return; const keep={settings:S.settings,legacy:S.legacy,carsLab:S.carsLab||{cases:[],reports:[]},vocab:S.vocab||[]}; S=Object.assign(blank(),keep); }
 
 /* ================= example records ================= */
@@ -1649,7 +1650,7 @@ function bindBackup(){
   $("#s-export").onclick=()=>{try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data()],{type:"application/json"}));a.download="mcat-tracker-backup-"+todayS()+".json";document.body.appendChild(a);a.click();a.remove();toast("If no file appeared, use Copy backup text.");}catch(e){if(e!=="wait")toast("Download was blocked. Use Copy backup text.");}};
   $("#s-copy").onclick=()=>{let d;try{d=data();}catch(e){return;}copy(d,"Backup copied.");};
   const restore=txt=>{try{const o=JSON.parse(txt);
-      if(o.version===2||o.items){S=Object.assign(blank(),o);delete S.app;delete S.exported;delete S.version;delete S.images;if(o.images)imgRestore(o.images).then(n=>{if(n)render();});S.settings=Object.assign(blank().settings,{outlineV:0},o.settings||{});if(!(S.settings.outlineV>=2))remapOutline();}
+      if(o.version===2||o.items){S=Object.assign(blank(),o);delete S.app;delete S.exported;delete S.version;delete S.images;delete S.fp;delete S.device;if(o.images)imgRestore(o.images).then(n=>{if(n)render();});S.settings=Object.assign(blank().settings,{outlineV:0},o.settings||{});if(!(S.settings.outlineV>=2))remapOutline();}
       else if(Array.isArray(o.blocks)){S.legacy.blocks=o.blocks.filter(b=>!b.sample);S.legacy.reads=o.reads||{};}
       else throw 0; S.v=2; save();render();toast("Backup restored.");}catch(e){toast("That doesn't look like a tracker backup.");}};
   $("#s-file").onchange=e=>{const fl=e.target.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(fl);};
@@ -1799,12 +1800,13 @@ function vSettings(v){
     <div class="fields"><label class="f">Couldn't<input type="number" min="1" id="s-no" value="${iv.no}"></label><label class="f">Partly<input type="number" min="1" id="s-part" value="${iv.partial}"></label><label class="f">Got it (new question)<input type="number" min="1" id="s-yes" value="${iv.yes}"></label></div>
     <button class="btn primary" id="s-save" style="align-self:flex-start">Save</button></section>
   <section class="panel stack"><h2>Backup</h2>
-    <p class="sub">Data lives in this browser only.</p>
+    <p class="sub">${FD.h?"Also backed up automatically to your folder (below).":"Data lives in this browser only. Turn on automatic folder backup below to keep a copy outside it."}</p>
     <div class="row"><button class="btn primary" id="s-export">Download backup</button><button class="btn" id="s-copy">Copy backup text</button></div>
     <label class="f">Restore from a backup file<input type="file" id="s-file" accept=".json,application/json"></label>
     <details><summary>Or paste backup text</summary><div class="stack" style="margin-top:8px"><textarea id="s-paste"></textarea><button class="btn small" id="s-import" style="align-self:flex-start">Restore pasted backup</button></div></details>
     ${(()=>{const cs=copyList().map(k=>{let n=0;try{n=recCount(JSON.parse(localStorage.getItem(k)));}catch(e){}const d=k.slice(COPY_PREFIX.length);return {k,n,label:shortD(d.slice(0,10))+(d.length>10?" (before a restore or delete)":"")};});
       return cs.length?`<details><summary>Automatic copies in this browser (${cs.length})</summary><ul class="list" style="margin-top:6px">${cs.map(c=>`<li><span>${esc(c.label)} <span class="muted small">· ${c.n} records</span></span><button class="btn small" data-copyres="${esc(c.k)}">Restore</button></li>`).join("")}</ul><p class="small muted">Kept for 7 days. Restoring one first keeps a copy of what's here now.</p></details>`:"";})()}</section>
+  <section class="panel stack" id="folderPanel">${folderPanelHTML()}</section>
   <section class="panel stack"><h2>Start fresh</h2>
     ${confirmReset?`<div class="row"><button class="btn danger" id="s-yes2">Yes, delete everything</button><button class="btn" id="s-no2">Cancel</button></div>`:`<button class="btn danger" id="s-reset" style="align-self:flex-start">Delete all data…</button>`}</section></div>`;
   $("#s-save").onclick=()=>{S.settings.testDate=$("#s-date").value||"2027-02-12";S.settings.target=$("#s-target").value?Math.min(528,Math.max(472,+$("#s-target").value)):"";S.settings.iv={no:Math.max(1,+$("#s-no").value||1),partial:Math.max(1,+$("#s-part").value||2),yes:Math.max(1,+$("#s-yes").value||5)};save();render();toast("Saved.");};
@@ -1813,12 +1815,13 @@ function vSettings(v){
   $("#s-export").onclick=()=>{try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data()],{type:"application/json"}));a.download="mcat-tracker-backup-"+todayS()+".json";document.body.appendChild(a);a.click();a.remove();toast("If no file appeared, use Copy backup text instead.");}catch(e){if(e!=="wait")toast("Download was blocked. Use Copy backup text.");}};
   $("#s-copy").onclick=()=>{let d;try{d=data();}catch(e){return;}copy(d,"Backup copied. Paste it into a note or email to yourself.");};
   const restore=txt=>{try{const o=JSON.parse(txt);
-      if(o.version===2||o.items){try{keepCopy(localStorage.getItem(KEY),"before-"+Date.now());}catch(e){}S=Object.assign(blank(),o);delete S.app;delete S.exported;delete S.version;delete S.images;delete S.sample;if(o.images)imgRestore(o.images).then(n=>{if(n)render();});S.settings=Object.assign(blank().settings,{outlineV:0},o.settings||{});if(!(S.settings.outlineV>=2))remapOutline();}
+      if(o.version===2||o.items){try{keepCopy(localStorage.getItem(KEY),"before-"+Date.now());}catch(e){}S=Object.assign(blank(),o);delete S.app;delete S.exported;delete S.version;delete S.images;delete S.sample;delete S.fp;delete S.device;if(o.images)imgRestore(o.images).then(n=>{if(n)render();});S.settings=Object.assign(blank().settings,{outlineV:0},o.settings||{});if(!(S.settings.outlineV>=2))remapOutline();}
       else if(Array.isArray(o.blocks)){S.legacy.blocks=o.blocks.filter(b=>!b.sample);S.legacy.reads=o.reads||{};}
       else throw 0; S.v=2; LOAD_FAIL=null; save();render();toast("Backup restored.");}catch(e){toast("That doesn't look like a tracker backup. Check you copied all of it.");}};
   v.querySelectorAll("[data-copyres]").forEach(b=>b.onclick=()=>{let t=null;try{t=localStorage.getItem(b.dataset.copyres);}catch(e){}if(t)restore(t);});
   $("#s-file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f);};
   $("#s-import").onclick=()=>restore($("#s-paste").value);
+  FD.restore=restore;bindFolderPanel(v,restore);
   if(confirmReset){$("#s-yes2").onclick=()=>{try{keepCopy(localStorage.getItem(KEY),"before-"+Date.now());}catch(e){}const leg=S.legacy;S=blank();S.legacy=leg;confirmReset=false;save();render();toast("All records deleted.");};$("#s-no2").onclick=()=>{confirmReset=false;render();};}
   else $("#s-reset").onclick=()=>{confirmReset=true;render();};
 }
@@ -2584,6 +2587,139 @@ function vWords(v){
     S.vocab=vocab().filter(w=>w.id!==b.dataset.wrm);save();render();});
 }
 
+/* ================= automatic folder backup =================
+   Chrome and Edge on a computer can write files into a folder you pick (for example inside
+   iCloud Drive, Google Drive or Dropbox). After every change the tracker saves, a few seconds
+   after you stop, it writes:
+     mcat-tracker-latest.json        the current records (same format as Download backup)
+     mcat-tracker-YYYY-MM-DD.json    one per day, the last 14 days are kept
+     mcat-tracker-before-….json      the old latest file, kept whenever a write would drop many records (last 5)
+     images/<id>                     each picture, written once
+   Safety rules:
+   - Example records, empty records and unreadable saves are never written.
+   - Each file carries a fingerprint. Before replacing mcat-tracker-latest.json, the tracker checks
+     that the file is still the one this browser last wrote. If something else wrote it (another
+     browser, another computer, or an older copy), nothing is written until you pick which to keep. */
+const FOLDER_OK=typeof window.showDirectoryPicker==="function";
+const FOLDER_KEY=KEY+"-folder", LATEST_FILE="mcat-tracker-latest.json", DAY_KEEP=14, BEFORE_KEEP=5;
+const FD={h:null,perm:"none",busy:false,again:false,force:false,timer:null,err:"",conflict:null,files:null};
+const FDB={p:null,
+  db(){return this.p||(this.p=new Promise((res,rej)=>{try{const r=indexedDB.open("mcat-tracker-folder",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}}));},
+  async run(mode,fn){const db=await this.db();return new Promise((res,rej)=>{const t=db.transaction("kv",mode),q=fn(t.objectStore("kv"));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);});},
+  get(k){return this.run("readonly",s=>s.get(k));}, put(k,v){return this.run("readwrite",s=>s.put(v,k));}, del(k){return this.run("readwrite",s=>s.delete(k));}};
+function fpOf(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (h2>>>0).toString(16).padStart(8,"0")+(h1>>>0).toString(16).padStart(8,"0");}
+function folderState(){try{return JSON.parse(localStorage.getItem(FOLDER_KEY)||"null")||{};}catch(e){return {};}}
+function setFolderState(o){try{localStorage.setItem(FOLDER_KEY,JSON.stringify(o));}catch(e){}}
+const isRealRec=o=>!!(o&&typeof o==="object"&&!o.sample&&recCount(o)>0);
+const whenAt=ms=>{if(!ms)return"";const d=new Date(ms);return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+", "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});};
+const stampNow=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return `${todayS()}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;};
+async function readJSONFile(dir,name){try{const f=await (await dir.getFileHandle(name)).getFile();const t=await f.text();return {t,o:JSON.parse(t),mod:f.lastModified};}catch(e){return null;}}
+async function writeFile(dir,name,data){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(data);await w.close();}
+async function folderInit(){
+  if(!FOLDER_OK)return;
+  try{FD.h=await FDB.get("dir");}catch(e){FD.h=null;}
+  if(!FD.h){FD.perm="none";folderUI();return;}
+  try{FD.perm=await FD.h.queryPermission({mode:"readwrite"});}catch(e){FD.perm="prompt";}
+  folderUI();if(FD.perm==="granted")folderWrite();
+}
+async function folderPick(){
+  let h;try{h=await window.showDirectoryPicker({id:"mcat-backup",mode:"readwrite"});}catch(e){if(e&&e.name!=="AbortError")toast("Couldn't open that folder.");return;}
+  await FDB.put("dir",h);FD.h=h;FD.perm="granted";FD.files=null;FD.conflict=null;
+  const st=folderState();setFolderState({name:h.name,imgs:[]});if(st.name&&st.name!==h.name)toast("Switched backups to the folder "+h.name+".");
+  await folderWrite();
+}
+async function folderResume(){if(!FD.h)return;try{FD.perm=await FD.h.requestPermission({mode:"readwrite"});}catch(e){FD.perm="prompt";}folderUI();if(FD.perm==="granted")folderWrite();}
+async function folderStop(){try{await FDB.del("dir");}catch(e){}FD.h=null;FD.perm="none";FD.conflict=null;FD.files=null;setFolderState({});folderUI();toast("Folder backups turned off. Files already in the folder are kept.");}
+function folderSoon(ms){if(FD.perm!=="granted")return;clearTimeout(FD.timer);FD.timer=setTimeout(folderWrite,ms??3000);}
+async function folderWrite(){
+  if(!FD.h||FD.perm!=="granted")return;if(FD.busy){FD.again=true;return;}
+  FD.busy=true;FD.again=false;FD.err="";
+  try{await folderWriteOnce();}
+  catch(e){console.error(e);if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError")){FD.perm="prompt";}else FD.err=e&&e.name==="NotFoundError"?"The backup folder was moved or deleted. Choose it again.":"Backup failed: "+String(e&&(e.message||e.name)||e).slice(0,120);}
+  FD.busy=false;folderUI();if(FD.again)folderSoon(500);
+}
+async function folderWriteOnce(){
+  if(LOAD_FAIL){FD.err="Not backing up: your saved data couldn't be read in this browser.";return;}
+  let raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+  let local=null;try{local=JSON.parse(raw||"null");}catch(e){}
+  if(!isRealRec(local))return;                                    // never back up example or empty records
+  const fp=fpOf(raw),st=folderState(),force=FD.force;FD.force=false;
+  if(st.fp===fp&&!force){return;}                                 // nothing new since the last backup
+  const dir=FD.h,cur=await readJSONFile(dir,LATEST_FILE);
+  const curReal=cur&&isRealRec(cur.o);
+  /* the latest file must be the one this browser last wrote (or the same records); otherwise ask */
+  if(curReal&&cur.o.fp!==st.fp&&cur.o.fp!==fp&&!force){
+    FD.conflict={recs:recCount(cur.o),at:Date.parse(cur.o.exported)||cur.mod,from:cur.o.device||"",localRecs:recCount(local),fp:cur.o.fp};return;}
+  FD.conflict=null;
+  if(curReal&&cur.o.fp!==fp){const lost=recCount(cur.o)-recCount(local);
+    if(force||(lost>=5&&lost>recCount(cur.o)*0.2))await writeFile(dir,`mcat-tracker-before-${stampNow()}.json`,cur.t);}
+  await folderImgs(local);
+  const {fp:_f,device:_d,...rec}=local,out=JSON.stringify({app:"mcat-tracker",version:2,exported:new Date().toISOString(),...rec,device:devLabel(),fp});
+  await writeFile(dir,LATEST_FILE,out);
+  await writeFile(dir,`mcat-tracker-${todayS()}.json`,out);
+  setFolderState({...folderState(),name:dir.name,fp,at:Date.now(),recs:recCount(local)});FD.files=null;
+  try{await folderRotate(dir);}catch(e){console.error(e);}
+}
+const devLabel=()=>{const u=navigator.userAgent;return /Mac/.test(u)?"Mac":/Windows/.test(u)?"Windows":/CrOS/.test(u)?"Chromebook":/Linux/.test(u)?"Linux":"Computer";};
+async function folderImgs(P){
+  const ids=new Set([...(P.items||[]),...(P.cq||[]),...(P.sessions||[]),...(P.carsLab?.cases||[])].flatMap(x=>x.imgs||[]));if(!ids.size)return;
+  const st=folderState(),done=new Set(st.imgs||[]),todo=[...ids].filter(id=>!done.has(id));if(!todo.length)return;
+  const idir=await FD.h.getDirectoryHandle("images",{create:true});
+  for(const id of todo){const r=await IDB.get(id).catch(()=>null);if(!r||!r.blob)continue;await writeFile(idir,id,r.blob);done.add(id);}
+  setFolderState({...folderState(),imgs:[...done]});
+}
+async function folderRotate(dir){const days=[],before=[];
+  for await(const [name] of dir.entries()){if(/^mcat-tracker-\d{4}-\d\d-\d\d\.json$/.test(name))days.push(name);else if(/^mcat-tracker-before-.*\.json$/.test(name))before.push(name);}
+  days.sort().reverse().slice(DAY_KEEP).forEach(n=>dir.removeEntry(n).catch(()=>{}));
+  before.sort().reverse().slice(BEFORE_KEEP).forEach(n=>dir.removeEntry(n).catch(()=>{}));}
+async function folderList(){const dir=FD.h,out=[];
+  for await(const [name,h] of dir.entries()){if(h.kind!=="file"||!/^mcat-tracker-.*\.json$/.test(name))continue;const r=await readJSONFile(dir,name);if(!r)continue;
+    out.push({name,recs:recCount(r.o),at:Date.parse(r.o.exported)||r.mod});}
+  const rank=n=>n===LATEST_FILE?0:/before/.test(n)?2:1;
+  return out.sort((a,b)=>rank(a.name)-rank(b.name)||(a.name<b.name?1:-1));}
+/* restoring from a folder file: the latest file is then treated as ours, so the next backup doesn't stop to ask */
+async function folderRestore(name,restore){
+  const dir=FD.h,r=await readJSONFile(dir,name);if(!r){toast("Couldn't read that file.");return;}
+  const latest=await readJSONFile(dir,LATEST_FILE);setFolderState({...folderState(),fp:latest&&latest.o.fp});FD.conflict=null;
+  const ids=new Set([...(r.o.items||[]),...(r.o.cq||[]),...(r.o.sessions||[]),...(r.o.carsLab?.cases||[])].flatMap(x=>x.imgs||[]));
+  if(ids.size){try{const idir=await dir.getDirectoryHandle("images");let n=0;
+    for(const id of ids){if(await IDB.get(id).catch(()=>null))continue;try{const f=await (await idir.getFileHandle(id)).getFile();await IDB.put({id,blob:f,name:"",created:Date.now()});delete IMGURL[id];n++;}catch(e){}}
+    if(n)render();}catch(e){}}
+  restore(r.t);
+}
+function folderUI(){
+  const n=$("#folderNote");
+  if(n){let h="";
+    if(FD.conflict){const c=FD.conflict;h=`<span><b>Backups paused.</b> The backup in your folder was saved somewhere else${c.from?` (${esc(c.from)})`:""}${c.at?` on ${esc(whenAt(c.at))}`:""} and has <b>${c.recs} records</b>. This browser has <b>${c.localRecs}</b>. Pick which to keep. The other is kept as a copy.</span>
+      <span class="row"><button class="btn small primary" id="fdUseFile">Restore from the folder</button><button class="btn small" id="fdUseHere">Keep this browser's</button></span>`;}
+    else if(FD.h&&FD.perm!=="granted")h=`<span>Automatic backups to your folder${FD.h.name?` <b>${esc(FD.h.name)}</b>`:""} are paused until you allow it again (the browser asks after a restart).</span><button class="btn small primary" id="fdResume">Resume backups</button>`;
+    n.innerHTML=h;n.hidden=!h;}
+  if(view==="settings"){const p=$("#folderPanel");if(p)p.innerHTML=folderPanelHTML();}
+}
+function folderPanelHTML(){
+  if(!FOLDER_OK)return `<h2>Automatic folder backup</h2><p class="sub">This browser can't save to a folder. Open the tracker in Chrome or Edge on a computer to turn it on.</p>`;
+  if(!FD.h)return `<h2>Automatic folder backup</h2><p class="sub">Pick a folder and the tracker saves a backup file there a few seconds after every change. Choose a folder inside iCloud Drive, Google Drive or Dropbox and the files also go to the cloud.</p><button class="btn primary" id="fd-pick" style="align-self:flex-start">Choose folder…</button>`;
+  const st=folderState(),f=FD.files;
+  const status=FD.perm!=="granted"?`Paused until you allow it. <button class="btn small primary" id="fdResume">Resume backups</button>`:FD.conflict?"Paused: pick a version in the note at the top.":FD.err?esc(FD.err):st.at?`Last backup ${esc(whenAt(st.at))} · ${st.recs} records.`:"Waiting for the first change.";
+  return `<h2>Automatic folder backup</h2><p class="sub">Saving to the folder <b>${esc(FD.h.name)}</b>. ${status}</p>
+    <div class="row"><button class="btn small" id="fd-now">Back up now</button><button class="btn small" id="fd-pick">Change folder…</button><button class="btn small" id="fd-stop">Turn off</button></div>
+    <details id="fd-files"${f?" open":""}><summary>Backups in this folder</summary>${f?(f.length?`<ul class="list" style="margin-top:6px">${f.map(x=>`<li><span>${esc(x.name===LATEST_FILE?"Latest":/before/.test(x.name)?"Before a big change, "+whenAt(x.at):shortD(x.name.slice(13,23)))} <span class="muted small">· ${x.recs} records</span></span><button class="btn small" data-fdres="${esc(x.name)}">Restore</button></li>`).join("")}</ul><p class="small muted">One file per day, kept ${DAY_KEEP} days. Restoring one first keeps a copy of what's here now.</p>`:`<p class="small muted">None yet.</p>`):`<p class="small muted">Loading…</p>`}</details>`;
+}
+function bindFolderPanel(v,restore){
+  v.addEventListener("click",async e=>{const id=e.target.id;
+    if(id==="fd-pick")folderPick();else if(id==="fd-now"){await folderWrite();if(!FD.err&&!FD.conflict&&FD.perm==="granted")toast("Backed up.");}
+    else if(id==="fd-stop")folderStop();
+    const r=e.target.closest("[data-fdres]");if(r){r.disabled=true;await folderRestore(r.dataset.fdres,restore);}});
+  v.addEventListener("toggle",e=>{if(e.target.id==="fd-files"&&e.target.open&&!FD.files&&FD.h&&FD.perm==="granted")folderList().then(f=>{FD.files=f;folderUI();}).catch(()=>{FD.files=[];folderUI();});},true);
+}
+document.addEventListener("click",async e=>{const id=e.target.id;
+  if(id==="fdResume")folderResume();
+  else if(id==="fdUseHere"){FD.force=true;FD.conflict=null;await folderWrite();toast("Backed up this browser's records. The folder's old version is kept as a \"before\" file.");}
+  else if(id==="fdUseFile"){if(view!=="settings")go("settings");if(FD.restore)await folderRestore(LATEST_FILE,FD.restore);}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&FD.timer){clearTimeout(FD.timer);folderWrite();}});
+
 /* ================= boot ================= */
 window.addEventListener("storage",e=>{if(e.key!==KEY||e.newValue===LAST_RAW)return;load();KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));render();toast("Updated with changes from another tab.");});
 load(); setTimeout(sweepImgs,3000); KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));
@@ -2591,6 +2727,7 @@ const h0=(location.hash||"").slice(1); if(ROUTES.includes(h0)) view=h0;
 window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(ROUTES.includes(k)&&k!==view)go(k);});
 if(view==="retest") R=null;
 render();
+folderInit();
 </script>
 
 </body></html>
