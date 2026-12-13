@@ -14,6 +14,7 @@
   --no:#c0392b; --no-soft:#fbe9e7; --part:#9a6700; --part-soft:#fbf1d9; --yes:#1e7d46; --yes-soft:#e3f3e9;
   --h0:#f1f1f1; --h1:#fde3d2; --h2:#f8b996; --h3:#ee8a5e; --h4:#d4462f; --hok:#e3f3e9;
   --hl:#fde68a; --tc-r:#c62828; --tc-o:#c2620a; --tc-g:#2e7d32; --tc-b:#1d4ed8; --tc-p:#7b3fb5;
+  --pie1:#f47230; --pie2:#00b894; --pie3:#6a4ce2;
   --font:"Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -21,13 +22,13 @@
   --accent:#7aa2f7; --accent-ink:#0d0d0d; --accent-soft:#1d2740;
   --no:#ef8a7a; --no-soft:#3a2220; --part:#e0b452; --part-soft:#362d1c; --yes:#6cc893; --yes-soft:#1b3024;
   --h0:#262626; --h1:#4a2a20; --h2:#7a3a24; --h3:#b04a2c; --h4:#f07a63; --hok:#1b3024; color-scheme:dark;
-  --hl:#6b5512; --tc-r:#f08a7a; --tc-o:#f0a25a; --tc-g:#6cc893; --tc-b:#8fb0fa; --tc-p:#c49af0}}
+  --hl:#6b5512; --tc-r:#f08a7a; --tc-o:#f0a25a; --tc-g:#6cc893; --tc-b:#8fb0fa; --tc-p:#c49af0; --pie1:#e76624; --pie2:#00a888; --pie3:#9887ef}}
 :root[data-theme="dark"]{
   --bg:#121212; --panel:#121212; --sunk:#1e1e1e; --ink:#eeeeee; --ink-2:#bbbbbb; --ink-3:#888888; --line:#2e2e2e;
   --accent:#7aa2f7; --accent-ink:#0d0d0d; --accent-soft:#1d2740;
   --no:#ef8a7a; --no-soft:#3a2220; --part:#e0b452; --part-soft:#362d1c; --yes:#6cc893; --yes-soft:#1b3024;
   --h0:#262626; --h1:#4a2a20; --h2:#7a3a24; --h3:#b04a2c; --h4:#f07a63; --hok:#1b3024; color-scheme:dark;
-  --hl:#6b5512; --tc-r:#f08a7a; --tc-o:#f0a25a; --tc-g:#6cc893; --tc-b:#8fb0fa; --tc-p:#c49af0}
+  --hl:#6b5512; --tc-r:#f08a7a; --tc-o:#f0a25a; --tc-g:#6cc893; --tc-b:#8fb0fa; --tc-p:#c49af0; --pie1:#e76624; --pie2:#00a888; --pie3:#9887ef}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -58,6 +59,11 @@ nav.tabs .dot{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;
 .btn.big{padding:10px 18px;font-size:.92rem}
 .btn.small{padding:4px 10px;font-size:.8rem}
 .btn.link{border:0;background:none;padding:2px 0;color:var(--accent);text-decoration:underline}
+/* CARS page: quiet grey links instead of blue (Dec 2026) */
+.cars-pg .btn.link,.btn.link.zh-ed{color:var(--ink-3);text-decoration:none}.cars-pg .btn.link:hover,.btn.link.zh-ed:hover{color:var(--ink)}
+.pie{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.pie svg{flex:none}.pie path,.pie circle{stroke:var(--bg);stroke-width:2}.pie .sl{cursor:default}.pie .sl:hover{opacity:.85}
+.pie .lg{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:0}
+.pie-1{fill:var(--pie1);background:var(--pie1)}.pie-2{fill:var(--pie2);background:var(--pie2)}.pie-3{fill:var(--pie3);background:var(--pie3)}
 .btn.danger{color:var(--no);border-color:var(--no)}
 .btn:disabled{opacity:.45;cursor:default}
 .fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;box-shadow:0 2px 10px rgba(0,0,0,.2)}
@@ -1067,44 +1073,50 @@ function todaysReading(){
   return {disc:pool[n%pool.length],fromWeak:ds.length>0,pool,task:top?top.obj:READ_TASKS[n%READ_TASKS.length],why:top?top.t:"",personal:!!top,trap:traps[0]};
 }
 function carsRecent(){
-  const r=[...S.passages.filter(p=>!p.readingOnly).map(p=>({d:p.date,t:`${p.title||p.disc+" passage"}`,s:p.source,v:p.outOf?`${p.score}/${p.outOf}`:"",min:p.minutes})),
+  const r=[...S.passages.filter(p=>!p.readingOnly).map(p=>({d:p.date,t:`${p.title||p.disc+" passage"}`,s:p.source,v:p.outOf?`${p.score}/${p.outOf}`:"",min:p.minutes,pid:p.id})),
     ...(S.sessions||[]).filter(s=>s.sec==="CARS").map(s=>({d:s.date,t:"Practice session",s:s.source,v:s.total&&s.correct!=null?`${s.correct}/${s.total}`:""})),
     ...(S.fls||[]).filter(f=>+f.scores.CARS).map(f=>({d:f.date,t:f.name,s:"Full length",v:`CARS ${f.scores.CARS}`}))];
   return r.sort((a,b)=>a.d<b.d?1:-1);
 }
+/* CARS page (Dec 2026): Log a passage, recurring weaknesses, dictionary, recent practice, stats.
+   Today's reading, hard sentences and question logging were taken off the page. Their saved data
+   (S.passages[].hardSentences, S.cq) is kept as it was; the stats below still read S.cq. */
+function skillPie(sk){
+  const rows=CARS_SKILLS.map(([g,pct],i)=>({g,pct,n:sk[g]||0,c:i+1})), tot=rows.reduce((a,r)=>a+r.n,0);
+  if(!tot) return `<p class="muted">—</p>`;
+  const R=60,C=64,pt=a=>[C+R*Math.sin(a),C-R*Math.cos(a)].map(x=>x.toFixed(2)).join(" ");
+  let a0=0;const sl=rows.filter(r=>r.n).map(r=>{const tip=`${r.g}: ${r.n} missed, ${Math.round(r.n/tot*100)}% of misses (test ${r.pct})`;
+    if(r.n===tot) return `<circle class="sl pie-${r.c}" cx="${C}" cy="${C}" r="${R}"><title>${esc(tip)}</title></circle>`;
+    const a1=a0+r.n/tot*2*Math.PI, d=`M${C} ${C} L${pt(a0)} A${R} ${R} 0 ${a1-a0>Math.PI?1:0} 1 ${pt(a1)} Z`;a0=a1;
+    return `<path class="sl pie-${r.c}" d="${d}"><title>${esc(tip)}</title></path>`;}).join("");
+  return `<div class="pie"><svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="CARS misses by AAMC skill">${sl}</svg>
+    <ul class="list" style="flex:1;min-width:220px">${rows.map(r=>`<li><span><i class="lg pie-${r.c}" aria-hidden="true"></i>${esc(r.g)}</span><span class="num muted">${r.n} · ${Math.round(r.n/tot*100)}% <span class="small">(test ${r.pct})</span></span></li>`).join("")}</ul></div>`;
+}
 function vCars(v){
-  const A=carsAnalysis(), cr=todaysReading(), W=carsWeak(), rec=carsRecent();
-  const n=A.timed.length, weak=A.ds.slice(0,3), hs=sentenceList();
+  const A=carsAnalysis(), W=carsWeak(), rec=carsRecent();
+  const weak=A.ds.slice(0,3);
   const since=addDays(todayS(),-14), acc=(()=>{let q=0,c=0;S.passages.filter(p=>!p.readingOnly&&p.outOf&&p.date>=since).forEach(p=>{q+=+p.outOf;c+=+p.score;});(S.sessions||[]).filter(s=>s.sec==="CARS"&&s.date>=since&&s.total&&s.correct!=null).forEach(s=>{q+=s.total;c+=s.correct;});return q>=5?{q,c}:null;})();
-  v.innerHTML=`<div class="stack" style="gap:24px">
-  <div class="row"><button class="btn primary big" data-lc="passage">Log a passage</button><button class="btn link" data-lc="q">Log a question</button></div>
-  <section class="stack tight"><h3 class="eyebrow">Today's reading</h3>
-    <div class="ptxt"><b>One ${esc(cr.disc.toLowerCase())} article</b></div>
-    <div class="row">${siteLinks(cr.disc)}</div>
-  </section>
+  v.innerHTML=`<div class="stack cars-pg" style="gap:24px">
+  <div class="row"><button class="btn primary big" data-lc="passage">Log a passage</button></div>
   <section class="stack tight"><h3 class="eyebrow">Recurring weaknesses</h3>
-    ${W.length?insightList(W.slice(0,3),true):`<p class="muted small">Not enough data yet. Log passages and missed questions, or import a full length.</p>`}
+    ${W.length?insightList(W.slice(0,3),true):`<p class="muted small">Not enough data yet. Log passages, or import a full length.</p>`}
   </section>
   ${dictPanel()}
   <section class="stack tight"><div class="sec-title"><h3 class="eyebrow">Recent practice</h3>${acc?`<span class="muted small num">Last 2 weeks: ${acc.c}/${acc.q} (${Math.round(acc.c/acc.q*100)}%)</span>`:""}</div>
-    ${rec.length?`<ul class="list">${rec.slice(0,5).map(x=>`<li><div class="main">${esc(x.t)}<div class="muted small">${shortD(x.d)} · ${esc(x.s||"")}${x.min?` · ${x.min} min`:""}</div></div><span class="num">${esc(x.v)}</span></li>`).join("")}</ul>`:`<p class="muted small">Nothing logged yet.</p>`}
+    ${rec.length?`<ul class="list">${rec.slice(0,5).map(x=>`<li><div class="main">${esc(x.t)}<div class="muted small">${shortD(x.d)} · ${esc(x.s||"")}${x.min?` · ${x.min} min`:""}</div></div><span class="num">${esc(x.v)}</span>${x.pid?`<button class="btn link small" data-pedit="${x.pid}">Open</button>`:""}</li>`).join("")}</ul>`:`<p class="muted small">Nothing logged yet.</p>`}
   </section>
-  <details class="panel"><summary>Detailed stats</summary><div class="grid2" style="margin-top:12px">
-      <div class="stack tight"><span class="label">By AAMC skill</span>${Object.keys(A.sk).length?(()=>{const tot=Object.values(A.sk).reduce((a,b)=>a+b,0);return `<ul class="list">${CARS_SKILLS.map(([g,pct])=>`<li><span>${g}</span><span class="num muted">${A.sk[g]||0} missed · ${Math.round((A.sk[g]||0)/tot*100)}% of misses (test ${pct})</span></li>`).join("")}</ul>`;})():`<p class="muted">—</p>`}</div>
+  <section class="panel stack"><h3 class="eyebrow">Detailed stats</h3>
+    <div class="stack tight"><span class="label">By AAMC skill (missed questions)</span>${skillPie(A.sk)}</div>
+    <div class="grid2">
       <div class="stack tight"><span class="label">Passage types you miss most</span>${weak.length?`<ul class="list">${weak.map(d=>`<li><div class="main"><b>${esc(d.k)}</b><div class="muted" style="font-size:.82rem">${d.n?`${d.n} passage${d.n>1?"s":""}`:"from full lengths"}${d.pct!=null?` · avg ${Math.round(d.pct*100)}%`:""}${d.avgMin?` · ${d.avgMin.toFixed(1)} min`:""} · ${d.miss} missed</div></div></li>`).join("")}</ul>`:`<p class="muted">—</p>`}</div>
       <div class="stack tight"><span class="label">Question types you miss</span>${A.qtypes.length?`<ul class="list">${A.qtypes.slice(0,4).map(([k,c])=>`<li><span>${esc(k)}</span><span class="num muted">${c}</span></li>`).join("")}</ul>`:`<p class="muted">—</p>`}</div>
-  </div></details>
-  <details class="panel"><summary>Hard sentences</summary><div class="stack">
-    ${hs.length?`<ul class="list">${hs.map(({s,p})=>`<li><div class="main">${esc(s)}<div class="muted" style="font-size:.8rem">${esc(p.title||p.disc)}</div></div><button class="btn small" data-hs="${esc(s)}">Copy for breakdown</button></li>`).join("")}</ul>`:`<p class="muted">Paste sentences you didn't understand when you log a passage. They'll collect here.</p>`}
-    <details><summary>Common CARS sentence patterns</summary><ul class="list" style="margin-top:6px">${SENTENCE_PATTERNS.map(([t,ex,how])=>`<li><div class="main"><b>${esc(t)}</b><div style="font-size:.88rem;font-style:italic;margin-top:2px">${esc(ex)}</div><div class="sub">${esc(how)}</div></div></li>`).join("")}</ul></details>
-  </div></details>
+    </div>
+  </section>
   </div>`;
   bindCommon(v); bindDict(v);
   v.addEventListener("click",e=>{
     const l=e.target.closest("[data-lc]");if(l)go("logcars",{mode:l.dataset.lc});
     const pe=e.target.closest("[data-pedit]");if(pe)go("logcars",{mode:"passage",editId:pe.dataset.pedit});
-    const qa=e.target.closest("[data-padd]");if(qa)go("logcars",{mode:"q",passageId:qa.dataset.padd});
-    const h=e.target.closest("[data-hs]");if(h)copy(sentencePrompt(h.dataset.hs),"Copied. Paste it into Claude.");
   });
 }
 function sentencePrompt(s){return `I'm an MCAT student and English sentence structure in CARS passages is hard for me. Break down this sentence:
@@ -1135,7 +1147,7 @@ function passageList(list){
     <div class="muted" style="font-size:.82rem">${shortD(p.date)} · ${esc(p.source)} · ${esc(p.disc)}${(p.styles||[]).length?` · ${esc(p.styles.join(", "))}`:""}${p.minutes?` · ${p.minutes} min`:""}${p.outOf?` · <b class="num">${p.score}/${p.outOf}</b>`:""}${p.url?` · <a href="${esc(p.url)}" target="_blank" rel="noopener">link</a>`:""}${p.text?" · text saved":""}</div>
     ${(p.snags||[]).length?`<div style="font-size:.84rem">Stuck: ${esc(p.snags.join("; "))}</div>`:""}${p.notes?`<div class="sub" style="font-size:.84rem">${rtx(p,"notes")}</div>`:""}
     ${qs.map(q=>`<div style="font-size:.84rem;margin-top:4px">• <b>${esc(q.qtype)}</b> (${q.result==="wrong"?"wrong":"guessed"}): ${esc((q.traps||[]).map(t=>CARS_TRAPS[t]).join(", ")||"no trap tagged")}${q.lure?` <span class="muted">— ${rtx(q,"lure")}</span>`:""}${thumbs(q.imgs,true)} <button class="btn link" data-cqedit="${q.id}">edit</button></div>`).join("")}
-    </div><div class="stack tight">${p.readingOnly?"":`<button class="btn small" data-padd="${p.id}">+ Question</button><button class="btn small" data-pbreak="${p.id}">Copy for analysis</button>`}<button class="btn small" data-pedit="${p.id}">Edit</button></div></li>`;}).join("")}</ul>`;
+    </div><div class="stack tight">${p.readingOnly?"":`<button class="btn small" data-pbreak="${p.id}">Copy for analysis</button>`}<button class="btn small" data-pedit="${p.id}">Edit</button></div></li>`;}).join("")}</ul>`;
 }
 document.addEventListener("click",e=>{const c=e.target.closest("[data-cqedit]");if(c)go("logcars",{mode:"q",editId:c.dataset.cqedit});
   const b=e.target.closest("[data-pbreak]");if(b){const p=S.passages.find(x=>x.id===b.dataset.pbreak);if(p)copy(passagePrompt(p),"Copied. Paste it into Claude.");}});
@@ -1659,41 +1671,34 @@ function bindBackup(){
   $("#s-import").onclick=()=>restore($("#s-paste").value);
 }
 
+/* Log a passage (Dec 2026): category, source, the passage and the questions, both with the highlighter.
+   Editing an older passage keeps every field this form doesn't show (score, time, snags, hard sentences…). */
 function vLogCars(v){
   const a=viewArg||{};
   if(a.mode==="q") return vLogCQ(v,a);
   const ed=a.editId?S.passages.find(p=>p.id===a.editId):null;
-  const P=ed?{...ed}:{date:todayS(),source:a.source||"Jack Westin",title:"",url:"",disc:a.disc||"",styles:[],minutes:"",score:"",outOf:"",readingOnly:!!a.readingOnly,snags:[],notes:""};
-  v.innerHTML=`<div class="panel stack">
-    <h2>${ed?"Edit passage":a.readingOnly?"Log an article I read":"Log a CARS passage"}</h2>
-    <label class="row" style="font-size:.88rem;gap:8px"><input type="checkbox" id="p-ro" ${P.readingOnly?"checked":""}> Reading only (JSTOR / Aeon article, no questions). It won't count toward accuracy.</label>
-    <div class="fields"><label class="f">Source<select id="p-src">${CARS_SOURCES.map(s=>`<option ${s===P.source?"selected":""}>${s}</option>`).join("")}</select></label></div>
+  const P=ed?{...ed}:{source:a.source||"Jack Westin",disc:a.disc||"",text:"",questions:""};
+  const F=P.fmt||{};
+  v.innerHTML=`<div class="panel stack cars-pg">
+    <h2>${ed?"Edit passage":"Log a passage"}</h2>
     <div class="stack tight" id="p-disc"><span class="label req">Category</span>${Object.entries(CARS_DISC).map(([g,l])=>`<div class="sub" style="font-size:.78rem">${g}</div><div class="chips">${l.map(x=>`<button type="button" class="chip" data-d="${esc(x)}" aria-pressed="${x===P.disc}">${esc(x)}</button>`).join("")}</div>`).join("")}</div>
-    <div class="stack tight"><span class="label">Style</span><div class="chips" id="p-sty">${CARS_STYLES.map(x=>`<button type="button" class="chip" data-st="${esc(x)}" aria-pressed="${(P.styles||[]).includes(x)}">${esc(x)}</button>`).join("")}</div></div>
-    <div class="fields"><label class="f">Title<input id="p-title" value="${esc(P.title)}"></label><label class="f">Link<input id="p-url" type="url" value="${esc(P.url)}" placeholder="https://"></label></div>
-    <div class="fields" id="p-scorebox" ${P.readingOnly?"hidden":""}><label class="f">Time (min)<input type="number" min="0" step="0.5" id="p-min" value="${esc(P.minutes)}"></label>
-      <label class="f">Correct<input type="number" min="0" id="p-score" value="${esc(P.score??"")}" placeholder="3"></label><label class="f">Out of<input type="number" min="1" id="p-of" value="${esc(P.outOf??"")}" placeholder="6"></label></div>
-    <div class="stack tight"><span class="label">Where I got stuck</span><div class="chips" id="p-snags">${CARS_SNAGS.map(s=>`<button type="button" class="chip" data-sn="${esc(s)}" aria-pressed="${P.snags.includes(s)}">${esc(s)}</button>`).join("")}</div></div>
-    <details ${P.text?"open":""}><summary>Paste the passage</summary><textarea id="p-text" style="margin-top:8px;min-height:140px" placeholder="Paste the full passage text">${esc(P.text||"")}</textarea></details>
-    <label class="f">Sentences I didn't understand (one per line)<textarea id="p-hard">${esc(P.hardSentences||"")}</textarea></label>
-    <div class="f">${P.readingOnly?"Reading notes":"Notes"} (optional)${rtBox("p-notes",P.notes,(P.fmt||{}).notes,{rows:2,ph:"e.g. The author argues against… Attitude words: 'naïvely', 'merely'"})}</div>
-    <div class="row"><button class="btn primary" id="p-save">${ed?"Save changes":"Save passage"}</button><button class="btn" data-go="cars">Cancel</button>${ed?`<button class="btn danger" id="p-del">Delete…</button><button class="btn danger" id="p-del2" hidden>Delete passage and its questions</button>`:""}</div></div>`;
+    <div class="fields"><label class="f">Source<select id="p-src">${[...new Set([...CARS_SOURCES,P.source].filter(Boolean))].map(s=>`<option ${s===P.source?"selected":""}>${esc(s)}</option>`).join("")}</select></label></div>
+    <div class="f">Passage${rtBox("p-text",P.text||"",F.text,{rows:14,ph:"Paste the passage here"})}</div>
+    <div class="f">Questions${rtBox("p-qs",P.questions||"",F.questions,{rows:10,ph:"Paste the questions here"})}</div>
+    <div class="row"><button class="btn primary" id="p-save">${ed?"Save changes":"Save passage"}</button><button class="btn" data-go="cars">Cancel</button>${ed?`<button class="btn danger" id="p-del">Delete…</button><button class="btn danger" id="p-del2" hidden>Delete this passage</button>`:""}</div></div>`;
   bindCommon(v);
-  $("#p-ro").onchange=e=>{$("#p-scorebox").hidden=e.target.checked;};
-  P.styles=P.styles||[];
   $("#p-disc").onclick=e=>{const c=e.target.closest("[data-d]");if(!c)return;P.disc=c.dataset.d;$("#p-disc").querySelectorAll("[data-d]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.d===P.disc));};
-  $("#p-sty").onclick=e=>{const c=e.target.closest("[data-st]");if(!c)return;const k=c.dataset.st;P.styles=P.styles.includes(k)?P.styles.filter(x=>x!==k):[...P.styles,k];c.setAttribute("aria-pressed",P.styles.includes(k));};
-  $("#p-snags").onclick=e=>{const c=e.target.closest("[data-sn]");if(!c)return;const s=c.dataset.sn;P.snags=P.snags.includes(s)?P.snags.filter(x=>x!==s):[...P.snags,s];c.setAttribute("aria-pressed",P.snags.includes(s));};
-  if(ed){$("#p-del").onclick=()=>{$("#p-del").hidden=true;$("#p-del2").hidden=false;};$("#p-del2").onclick=()=>{S.passages=S.passages.filter(p=>p.id!==ed.id);S.cq=S.cq.filter(q=>q.passageId!==ed.id);save();toast("Passage deleted.");go("cars");};}
+  /* deleting a passage keeps its old logged questions (they feed the stats); they just lose the link */
+  if(ed){$("#p-del").onclick=()=>{$("#p-del").hidden=true;$("#p-del2").hidden=false;};$("#p-del2").onclick=()=>{S.passages=S.passages.filter(p=>p.id!==ed.id);S.cq.forEach(q=>{if(q.passageId===ed.id)q.passageId="";});save();toast("Passage deleted.");go("cars");};}
   $("#p-save").onclick=()=>{
-    const ro=$("#p-ro").checked, sc=$("#p-score").value, of=$("#p-of").value;
     if(!P.disc) return toast("Pick the passage category.");
-    if(!ro&&(sc!==""||of!=="")&&(of===""||sc===""||+sc>+of||+sc<0)) return toast("Score should look like 3 out of 6.");
     if(S.sample&&!ed) leaveSample();
-    const rec=Object.assign(ed||{id:uid()},{date:ed?ed.date:todayS(),source:$("#p-src").value,title:$("#p-title").value.trim(),url:$("#p-url").value.trim(),disc:P.disc,styles:P.styles,readingOnly:ro,
-      minutes:ro?null:(+$("#p-min").value||null),score:ro||sc===""?null:+sc,outOf:ro||of===""?null:+of,snags:P.snags,notes:$("#p-notes").value.trim(),text:$("#p-text").value.trim(),hardSentences:$("#p-hard").value.trim()});setFmt(rec,"notes",$("#p-notes").fmt);
+    const tx=$("#p-text"),qs=$("#p-qs");
+    const rec=ed||{id:uid(),date:todayS(),title:"",url:"",styles:[],minutes:null,score:null,outOf:null,readingOnly:!!a.readingOnly,snags:[],notes:""};
+    Object.assign(rec,{source:$("#p-src").value,disc:P.disc,text:tx.value.trim(),questions:qs.value.trim()});
+    setFmt(rec,"text",tx.fmt);setFmt(rec,"questions",qs.fmt);
     if(!ed)S.passages.push(rec); save();
-    toast(ro?"Reading logged.":"Passage saved."); if(!ro&&!ed) go("logcars",{mode:"q",passageId:rec.id}); else go("cars");
+    toast("Passage saved."); go("cars");
   };
 }
 function vLogCQ(v,a){
@@ -2313,7 +2318,7 @@ const vocabWord=w=>vocab().find(x=>x.word.toLowerCase()===String(w).toLowerCase(
 let ZH_EDIT=null;
 function zhLine(w){
   if(ZH_EDIT===w.id)return `<div class="row" style="gap:6px;margin-top:4px;flex-wrap:nowrap"><input data-zhin="${w.id}" value="${esc(w.zh||"")}" placeholder="中文翻译" aria-label="Chinese translation of ${esc(w.word)}" lang="zh" style="flex:1;min-width:0;max-width:260px"><button class="btn small primary" data-zhok="${w.id}">Save</button><button class="btn small" data-zhx>Cancel</button></div>`;
-  return w.zh?`<div class="small" lang="zh">${esc(w.zh)} <button class="btn link small" data-zhed="${w.id}">Edit</button></div>`:`<button class="btn link small" data-zhed="${w.id}" style="padding:0">+ Chinese</button>`;
+  return w.zh?`<div class="small" lang="zh">${esc(w.zh)} <button class="btn link small zh-ed" data-zhed="${w.id}">Edit</button></div>`:`<button class="btn link small zh-ed" data-zhed="${w.id}" style="padding:0">+ Chinese</button>`;
 }
 function bindZh(v){
   v.querySelectorAll("[data-zhed]").forEach(b=>b.onclick=()=>{ZH_EDIT=b.dataset.zhed;render();const i=document.querySelector(`[data-zhin="${ZH_EDIT}"]`);if(i){i.focus();i.select();}});
