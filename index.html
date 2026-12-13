@@ -62,6 +62,7 @@ nav.tabs .dot{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;
 .btn:disabled{opacity:.45;cursor:default}
 .fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 .notice{background:var(--sunk);border-radius:5px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:.88rem}
+.toast .toast-undo{color:var(--bg);text-decoration:underline;margin-left:8px;padding:0;min-height:0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-weight:700;z-index:20;max-width:calc(100% - 32px)}
 label.f,div.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:700;color:var(--ink-2);min-width:0}
 input,select,textarea{font:inherit;font-weight:400;font-size:.92rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 10px;width:100%;min-width:0}
@@ -408,7 +409,7 @@ function relDue(s){const n=diffDays(s,todayS());return n<0?`overdue ${-n}d`:n===
 /* ================= storage ================= */
 const KEY="mcat-tracker-v2", OLD_KEY="mcat-gap-tracker-v1";
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
-function blank(){return {v:2,settings:{testDate:"2027-02-12",iv:{no:1,partial:2,yes:5},style:"quick",outlineV:2},topics:[],items:[],wins:[],passages:[],cq:[],weeks:{},legacy:{blocks:[],reads:{}},fls:[],sessions:[],carsLab:{cases:[],reports:[]},vocab:[],sample:false};}
+function blank(){return {v:2,settings:{testDate:"2027-02-12",iv:{no:1,partial:2,yes:5},style:"quick",outlineV:2},topics:[],items:[],wins:[],passages:[],cq:[],weeks:{},legacy:{blocks:[],reads:{}},fls:[],sessions:[],carsLab:{cases:[],reports:[]},vocab:[],studied:{},sample:false};}
 let S;
 /* one-time move to the AAMC-heading spots. Keeps the old spot in topic.outlineOld. */
 function remapOutline(){
@@ -585,7 +586,9 @@ document.addEventListener("paste",e=>{const ed=e.target.closest&&e.target.closes
   const fs=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));if(fs.length){if(ed.hasAttribute("data-pics"))rtInsertImgs(ed,fs);return;}
   document.execCommand("insertText",false,cd.getData("text/plain"));});
 new MutationObserver(()=>rtWireAll()).observe(document.documentElement,{childList:true,subtree:true});
-function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2800);}
+function toast(m,undo){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);
+  if(undo){const b=document.createElement("button");b.className="btn link small toast-undo";b.textContent="Undo";b.onclick=()=>{t.hidden=true;undo();};t.append(" ",b);}
+  toast.t=setTimeout(()=>t.hidden=true,undo?6000:2800);}
 async function copy(text,ok){try{await navigator.clipboard.writeText(text);toast(ok||"Copied");}catch(e){toast("Copy was blocked. Select the text and copy it yourself.");}}
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9À-￿]+/g,"");
 const topicById=id=>S.topics.find(t=>t.id===id);
@@ -1882,12 +1885,34 @@ function concepts(){
     const ec={};c.items.forEach(i=>{const e=errOf(i);if(e!=="unknown")ec[e]=(ec[e]||0)+1;});
     const err=(Object.entries(ec).sort((a,b)=>b[1]-a[1])[0]||["unknown"])[0];
     const nfl=new Set(c.items.filter(i=>i.flId).map(i=>i.flId)).size, ctx=new Set(c.items.map(ctxOf)).size;
-    const comeback=sits.length>=3;
-    return {k:c.k,items:c.items,wins:c.wins,tids:[...c.tids],sec,score,err,lastMiss,qs:c.items.length,sittings:sits.length,comeback,
+    const comeback=sits.length>=3, st=studyState(c.k,c.items,t);
+    return {k:c.k,st,snoozed:st.snoozed,items:c.items,wins:c.wins,tids:[...c.tids],sec,score,err,lastMiss,qs:c.items.length,sittings:sits.length,comeback,
       status:"weak",failed:false,missedAgain:comeback,recurring:comeback,ctx,nfl,cardDue:false,recent:c.items.filter(i=>diffDays(t,md(i))<=14).length,
       name:conceptName(c.k),code:OUT[c.k]?OUT[c.k].code:"",subject:conceptSubj(c)};
-  }).sort((a,b)=>b.score-a.score||(a.lastMiss<b.lastMiss?1:-1));
+  }).sort((a,b)=>(a.snoozed-b.snoozed)||b.score-a.score||(a.lastMiss<b.lastMiss?1:-1));
 }
+/* "Studied" button on Hub rows. Tapping it moves the concept below the others until a return date.
+   The gap grows each round (3, then 7, then 14 days): spaced reviews with growing gaps beat fixed ones
+   (Cepeda et al. 2008; Ebbinghaus: most forgetting happens in the first days). A miss logged after the
+   tap brings the concept back at once and starts the gaps over. No return date goes past 2 days before
+   the test. Saved in S.studied[conceptKey] = {n: round, on: date tapped, ts: time tapped, prev: state before the tap}. */
+const STUDY_GAPS=[3,7,14];
+function studyCap(){const td=S.settings&&S.settings.testDate;return td?addDays(td,-2):"9999-12-31";}
+function studyState(k,items,t){
+  const r=(S.studied||{})[k];if(!r||!r.on)return {n:0,snoozed:false};
+  const missedSince=items.some(i=>{const d=(i.doneDate||i.created||"").slice(0,10);return d>r.on||(d===r.on&&i.ts&&i.ts>r.ts);});
+  if(missedSince)return {n:0,on:r.on,snoozed:false,reset:true};
+  const gap=STUDY_GAPS[Math.min(r.n,STUDY_GAPS.length)-1]||STUDY_GAPS[0];
+  let back=addDays(r.on,gap);const cap=studyCap();if(back>cap)back=cap;
+  return {n:r.n,on:r.on,back,snoozed:t<back};
+}
+function markStudied(c){
+  if(!S.studied||typeof S.studied!=="object")S.studied={};
+  const old=S.studied[c.k]||null, n=(c.st&&c.st.n||0)+1;
+  S.studied[c.k]={n,on:todayS(),ts:Date.now(),prev:old?{n:old.n,on:old.on,ts:old.ts}:null};save();
+  return studyState(c.k,c.items,todayS());
+}
+function undoStudied(k){const r=S.studied&&S.studied[k];if(!r)return;if(r.prev)S.studied[k]=r.prev;else delete S.studied[k];save();}
 /* short evidence line for Today */
 function conceptWhy(c){
   const b=[`missed in ${c.sittings} sitting${c.sittings>1?"s":""}`,`last ${shortD(c.lastMiss)}`];
@@ -1923,7 +1948,7 @@ function vHome(v){
   const left=Math.max(0,diffDays(S.settings.testDate,todayS()));
   const lf=(S.fls||[]).slice().sort((a,b)=>a.date<b.date?1:-1)[0], tot=lf?flTotal(lf):null, tg=+S.settings.target||0;
   const cf=carsFocus(), all=concepts();
-  const pr=HUB_SECS.map(k=>all.find(c=>c.sec===k)).filter(Boolean).map(c=>({c})); if(cf) pr.push({cf});
+  const pr=HUB_SECS.map(k=>all.find(c=>c.sec===k&&!c.snoozed)).filter(Boolean).map(c=>({c})); if(cf) pr.push({cf});
   v.innerHTML=`<div class="home">
    <div class="hero">
      <div><div class="bignum num">${left}</div><div class="muted small">days to ${shortD(S.settings.testDate)}</div></div>
@@ -2153,13 +2178,13 @@ function conceptHistory(c){
   return h.sort((a,b)=>a.d<b.d?1:-1);
 }
 function hubRow(c,open){
-  return `<details class="crow" ${open?"open":""} data-ck="${esc(c.k)}"><summary><span class="main"><span><b>${esc(c.name)}</b>${c.code?` <span class="code">${c.code}</span>`:""}</span><span class="pw">${esc(conceptWhy(c))}</span></span>${c.comeback?`<span class="status no">Keeps coming back</span>`:""}</summary>
+  return `<details class="crow" ${open?"open":""} data-ck="${esc(c.k)}"><summary><span class="main"><span><b>${esc(c.name)}</b>${c.code?` <span class="code">${c.code}</span>`:""}</span><span class="pw">${esc(conceptWhy(c))}</span>${c.st&&c.st.on&&!c.st.reset?`<span class="pw">Studied ${shortD(c.st.on)}${c.snoozed?` · back ${shortD(c.st.back)}`:""}</span>`:""}</span><span class="row" style="flex-shrink:0;gap:8px">${c.comeback?`<span class="status no">Keeps coming back</span>`:""}${c.snoozed?`<button class="btn link small" data-unstudy="${esc(c.k)}">Undo</button>`:`<button class="btn small" data-studied="${esc(c.k)}">Studied</button>`}</span></summary>
    <div class="stack tight cbody">
     <ul class="list">${c.items.slice().sort((a,b)=>(a.doneDate||"")<(b.doneDate||"")?1:-1).map(i=>`<li><div class="main">${i.review?`<div>${rtx(i,"review")}</div>`:i.thought?`<div>${rtx(i,"thought")}</div>`:`<div>${esc(tname(i.topicId))}</div>`}${thumbs(i.imgs,true)}<div class="muted small">${[shortD(i.doneDate),srcOfItem(i),evidOf(i)].filter(Boolean).map(esc).join(" · ")}</div></div><span class="row"><button class="btn link small" data-edit="${i.id}">Edit</button><button class="btn link small" data-topic="${i.topicId}">Open</button></span></li>`).join("")}</ul>
    </div></details>`;
 }
 function vHub(v){
-  const cs=concepts(), open=viewArg&&viewArg.open;
+  let cs=concepts();const open=viewArg&&viewArg.open;
   v.innerHTML=`<div class="stack" style="gap:24px">
    <input id="hub-q" type="search" placeholder="Search concepts" value="${esc(hubQ)}" aria-label="Search concepts">
    <div id="hub-body" class="stack" style="gap:28px"></div>
@@ -2170,13 +2195,18 @@ function vHub(v){
     if(q){const list=cs.filter(c=>hay(c).includes(q));
       $("#hub-body").innerHTML=`<section class="stack tight"><h3 class="eyebrow">${list.length} match${list.length===1?"":"es"}</h3><div class="clist">${list.map(c=>hubRow(c,open===c.k)).join("")||`<p class="muted">Nothing here.</p>`}</div></section>`;return;}
     $("#hub-body").innerHTML=HUB_SECS.map(k=>{const list=cs.filter(c=>c.sec===k), all=hubAll[k]||(open&&list.slice(5).some(c=>c.k===open)), shown=all?list:list.slice(0,5);
-      return `<section class="stack tight"><div class="sec-title"><h3 class="eyebrow">${SEC_NAME[k]}</h3><span class="muted small num">${list.length} concept${list.length===1?"":"s"}</span></div>
+      return `<section class="stack tight"><div class="sec-title"><h3 class="eyebrow">${SEC_NAME[k]}</h3><span class="muted small num">${list.length} concept${list.length===1?"":"s"}${list.some(c=>c.snoozed)?` · ${list.filter(c=>c.snoozed).length} studied`:""}</span></div>
        ${list.length?`<div class="clist">${shown.map(c=>hubRow(c,open===c.k)).join("")}</div>${list.length>5?`<button class="btn link small" data-hall="${k}" style="align-self:flex-start">${all?"Show top 5 only":`Show all ${list.length}`}</button>`:""}`:`<p class="muted small">No misses logged here yet.</p>`}</section>`;}).join("")
       +(()=>{const other=cs.filter(c=>!HUB_SECS.includes(c.sec));return other.length?`<section class="stack tight"><h3 class="eyebrow">No section</h3><div class="clist">${other.map(c=>hubRow(c,open===c.k)).join("")}</div></section>`:"";})();};
   draw();
   bindCommon(v);
   $("#hub-q").oninput=e=>{hubQ=e.target.value;draw();};
-  $("#hub-body").addEventListener("click",e=>{const b=e.target.closest("[data-hall]");if(b){hubAll[b.dataset.hall]=!hubAll[b.dataset.hall];draw();}});
+  $("#hub-body").addEventListener("click",e=>{const b=e.target.closest("[data-hall]");if(b){hubAll[b.dataset.hall]=!hubAll[b.dataset.hall];draw();return;}
+    const sb=e.target.closest("[data-studied]"),ub=e.target.closest("[data-unstudy]");if(!sb&&!ub)return;
+    e.preventDefault();e.stopPropagation();const k=(sb||ub).dataset[sb?"studied":"unstudy"];
+    if(ub){undoStudied(k);cs=concepts();draw();toast("Moved back up.");return;}
+    const c=cs.find(x=>x.k===k);if(!c)return;const st=markStudied(c);cs=concepts();draw();
+    toast(st.snoozed?`Studied. Back ${shortD(st.back)}${st.back===studyCap()?" (before your test)":""}.`:"Studied. Your test is close, so it stays on the list.",()=>{undoStudied(k);cs=concepts();draw();});});
   if(open){const d=v.querySelector("details.crow[open]");if(d)setTimeout(()=>d.scrollIntoView({block:"start"}),0);}
 }
 
