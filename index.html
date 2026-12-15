@@ -228,6 +228,24 @@ details.panel[open]>summary{margin-bottom:12px}
 .pill-rec{font-size:.72rem;font-weight:700;color:var(--no);background:var(--no-soft);border-radius:4px;padding:2px 7px;white-space:nowrap}
 .tile{background:var(--sunk);border-radius:6px;padding:10px 12px;font-weight:700;font-size:.92rem}
 .qrow{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0}.qrow .main{display:flex;flex-direction:column;min-width:0}
+/* Pathways drills */
+.pw-chain{display:flex;flex-direction:column;gap:0}
+.pw-mol{font-weight:700;padding:4px 0}
+.pw-step{display:flex;gap:10px;align-items:flex-start;padding:4px 0 4px 6px;margin-left:6px;border-left:2px solid var(--line)}
+.pw-arrow{color:var(--ink-3);font-weight:700;padding-top:4px}
+.pw-enz{font-weight:600}
+.pw-sec{margin:14px 0 4px;color:var(--ink-2);font-size:.85rem;text-transform:uppercase;letter-spacing:.04em}
+.pw-sec:first-child{margin-top:0}
+.pw-in{font:inherit;font-weight:500;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:5px 8px;width:min(100%,340px)}
+.pw-in:focus{border-color:var(--accent);outline:none}
+.pw-b{display:inline-block;border-radius:4px;padding:2px 6px}
+.pw-hid{font:inherit;font-weight:500;color:var(--ink-3);background:var(--sunk);border:1px dashed var(--ink-3);cursor:pointer;min-width:120px;text-align:left;padding:5px 8px}
+.pw-ok{background:var(--yes-soft);color:var(--yes)}
+.pw-no{background:var(--no-soft);color:var(--no)}
+.pw-no s{color:var(--ink-3);font-weight:400}
+.pw-self{display:flex;gap:6px;margin-top:4px}
+.pw-fix{border:0;background:none;padding:0 0 0 4px;color:var(--ink-3);font:500 .78rem var(--font);text-decoration:underline;cursor:pointer}
+.pw-kv{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:baseline}
 </style>
 </head>
 <body>
@@ -683,8 +701,8 @@ function discStats(){
 const siteLinks=disc=>{const q=encodeURIComponent(disc.replace("&","and"));return SITES.map(([n,s])=>`<a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/search?q=site%3A${s}+${q}">${n}</a>`).join("");};
 
 /* ================= routing ================= */
-const TABS=[["today","Today"],["practice","Daily Practice"],["cars","CARS"],["fl","Full-Length"],["hub","Knowledge Hub"]];
-const ROUTES=["today","practice","fl","hub","cars","weekly","records","settings","log","retest","map","words"];
+const TABS=[["today","Today"],["practice","Daily Practice"],["cars","CARS"],["fl","Full-Length"],["hub","Knowledge Hub"],["paths","Pathways"]];
+const ROUTES=["today","practice","fl","hub","cars","weekly","records","settings","log","retest","map","words","paths"];
 let view="today", viewArg=null;
 function go(v,arg){ZH_EDIT=null;if(v!=="practice"&&PD&&PD.step==="done")PD=null;if(v==="retest"&&(!R||R.i>=R.queue.length))R=null;view=v;viewArg=arg??null;try{const h=ROUTES.includes(v)?"#"+v:"";if(h&&location.hash!==h)history.replaceState(null,"",h);}catch(e){}render();window.scrollTo({top:0});}
 function render(){
@@ -695,7 +713,7 @@ function render(){
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" data-tab="${k}">${l}</button>`).join("");
   $("#menu").open=false;
   const old=$("#view");const v=old.cloneNode(false);old.replaceWith(v);
-  ({today:vHome,practice:vPractice,hub:vHub,log:vLog,retest:vRetest,cars:vCars,logcars:vLogCars,weekly:vWeekly,records:vRecords,topic:vTopic,settings:vSettings,map:vMap,fl:vFL,words:vWords})[view](v);
+  ({today:vHome,practice:vPractice,hub:vHub,log:vLog,retest:vRetest,cars:vCars,logcars:vLogCars,weekly:vWeekly,records:vRecords,topic:vTopic,settings:vSettings,map:vMap,fl:vFL,words:vWords,paths:vPaths})[view](v);
 }
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)go(b.dataset.tab);});
 $("#menu").addEventListener("click",e=>{const b=e.target.closest("[data-mgo]");if(b)go(b.dataset.mgo);});
@@ -2574,6 +2592,188 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 /* ================= boot ================= */
 window.addEventListener("storage",e=>{if(e.key!==KEY||e.newValue===LAST_RAW)return;load();KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));render();toast("Updated with changes from another tab.");});
+/* ---------- Pathways: fill-in-the-blank drills for MCAT metabolic pathways ----------
+   The pathway content is fixed below (not saved). The only saved data is S.drills:
+   {mode:"type"|"reveal", hide:"e"|"m"|"c"|"all", last:{pathwayId:{d,r,t}}}. It is created on first use
+   and never touches any other record.
+   Row fields: f = from (molecule), e = enzyme, t = to (molecule), c = cofactors/reagents, n = note (shown after checking).
+   "a|b" means either answer is accepted. sec starts a new section. Table pathways use cols/cells instead. */
+const PATHWAYS=[
+ {id:"glyc",name:"Glycolysis",where:"Cytosol",rows:[
+  {f:"Glucose",e:"Hexokinase|Glucokinase",t:"Glucose-6-phosphate|G6P",c:"ATP → ADP|ATP",n:"Irreversible. Hexokinase is inhibited by G6P; glucokinase is the liver/pancreas version."},
+  {f:"Glucose-6-phosphate|G6P",e:"Phosphoglucose isomerase|Glucose-6-phosphate isomerase|Phosphohexose isomerase",t:"Fructose-6-phosphate|F6P"},
+  {f:"Fructose-6-phosphate|F6P",e:"Phosphofructokinase-1|PFK-1|PFK1|Phosphofructokinase",t:"Fructose-1,6-bisphosphate|F-1,6-BP|F16BP",c:"ATP → ADP|ATP",n:"Rate-limiting and irreversible. Activated by AMP and fructose-2,6-bisphosphate; inhibited by ATP and citrate."},
+  {f:"Fructose-1,6-bisphosphate|F-1,6-BP|F16BP",e:"Aldolase|Aldolase A",t:"DHAP + Glyceraldehyde-3-phosphate|Dihydroxyacetone phosphate + Glyceraldehyde-3-phosphate|DHAP, G3P|DHAP + GAP"},
+  {f:"DHAP|Dihydroxyacetone phosphate",e:"Triose phosphate isomerase|TPI",t:"Glyceraldehyde-3-phosphate|G3P|GAP",n:"So each glucose gives 2 G3P; everything below happens twice."},
+  {f:"Glyceraldehyde-3-phosphate|G3P|GAP",e:"Glyceraldehyde-3-phosphate dehydrogenase|GAPDH|G3PDH",t:"1,3-Bisphosphoglycerate|1,3-BPG",c:"NAD⁺ + Pi → NADH|NADH|NAD+ to NADH",n:"The only oxidation step in glycolysis."},
+  {f:"1,3-Bisphosphoglycerate|1,3-BPG",e:"Phosphoglycerate kinase",t:"3-Phosphoglycerate|3-PG|3PG",c:"ADP → ATP|ATP",n:"Substrate-level phosphorylation."},
+  {f:"3-Phosphoglycerate|3-PG|3PG",e:"Phosphoglycerate mutase",t:"2-Phosphoglycerate|2-PG|2PG"},
+  {f:"2-Phosphoglycerate|2-PG|2PG",e:"Enolase",t:"Phosphoenolpyruvate|PEP",c:"releases H₂O|H2O|water",n:"Dehydration."},
+  {f:"Phosphoenolpyruvate|PEP",e:"Pyruvate kinase",t:"Pyruvate",c:"ADP → ATP|ATP",n:"Irreversible. Activated by fructose-1,6-bisphosphate (feed-forward)."}],
+  net:"Per glucose: 2 pyruvate, net 2 ATP, 2 NADH."},
+ {id:"pyr",name:"Pyruvate fates",where:"Mitochondria (PDH, PC) · Cytosol (LDH)",rows:[
+  {f:"Pyruvate",e:"Pyruvate dehydrogenase complex|PDH|Pyruvate dehydrogenase",t:"Acetyl-CoA",c:"NAD⁺ → NADH, CO₂ released|NADH, CO2|NADH|CO2, NADH",n:"Irreversible. Needs TPP (B1), lipoic acid, CoA, FAD, NAD⁺. Inhibited by acetyl-CoA and NADH; activated by insulin in the liver."},
+  {f:"Pyruvate",e:"Lactate dehydrogenase|LDH",t:"Lactate",c:"NADH → NAD⁺|NADH|NAD+",n:"Fermentation: regenerates NAD⁺ so glycolysis can keep going without O₂."},
+  {f:"Pyruvate",e:"Pyruvate carboxylase",t:"Oxaloacetate|OAA",c:"ATP + CO₂, biotin|ATP, CO2|ATP|CO2|biotin",n:"First step of gluconeogenesis; also refills OAA for the TCA cycle. Activated by acetyl-CoA."},
+  {f:"Pyruvate",e:"Alanine aminotransferase|ALT",t:"Alanine",n:"Transamination; the glucose-alanine cycle between muscle and liver."}]},
+ {id:"tca",name:"Citric acid cycle",where:"Mitochondrial matrix",rows:[
+  {f:"Acetyl-CoA + Oxaloacetate|Acetyl-CoA + OAA|Acetyl-CoA, OAA",e:"Citrate synthase",t:"Citrate",c:"H₂O in, CoA-SH out|H2O|CoA|water"},
+  {f:"Citrate",e:"Aconitase",t:"Isocitrate"},
+  {f:"Isocitrate",e:"Isocitrate dehydrogenase|IDH",t:"α-Ketoglutarate|alpha-ketoglutarate|a-ketoglutarate|αKG|aKG",c:"NAD⁺ → NADH, CO₂ released|NADH, CO2|NADH|CO2, NADH",n:"Rate-limiting. Activated by ADP and Ca²⁺; inhibited by ATP and NADH."},
+  {f:"α-Ketoglutarate|alpha-ketoglutarate|a-ketoglutarate|αKG|aKG",e:"α-Ketoglutarate dehydrogenase complex|alpha-ketoglutarate dehydrogenase|a-ketoglutarate dehydrogenase|αKG dehydrogenase|aKG dehydrogenase",t:"Succinyl-CoA",c:"NAD⁺ → NADH, CO₂ released|NADH, CO2|NADH|CO2, NADH",n:"Works like PDH (same cofactors)."},
+  {f:"Succinyl-CoA",e:"Succinyl-CoA synthetase|Succinyl-CoA synthase|Succinate thiokinase",t:"Succinate",c:"GDP → GTP|GTP",n:"Substrate-level phosphorylation."},
+  {f:"Succinate",e:"Succinate dehydrogenase",t:"Fumarate",c:"FAD → FADH₂|FADH2|FAD",n:"Sits in the inner membrane; it is also Complex II of the ETC."},
+  {f:"Fumarate",e:"Fumarase",t:"Malate",c:"+ H₂O|H2O|water"},
+  {f:"Malate",e:"Malate dehydrogenase",t:"Oxaloacetate|OAA",c:"NAD⁺ → NADH|NADH"}],
+  net:"Per acetyl-CoA: 3 NADH, 1 FADH₂, 1 GTP, 2 CO₂ (double it per glucose)."},
+ {id:"etc",name:"Electron transport chain",where:"Inner mitochondrial membrane",rows:[
+  {f:"NADH",e:"Complex I|NADH-CoQ oxidoreductase|NADH dehydrogenase",t:"Coenzyme Q|Ubiquinone|CoQ|Q",c:"4 H⁺ pumped|4|4 H+",n:"Contains FMN and iron-sulfur clusters."},
+  {f:"Succinate (FADH₂)|Succinate|FADH2",e:"Complex II|Succinate-CoQ oxidoreductase|Succinate dehydrogenase",t:"Coenzyme Q|Ubiquinone|CoQ|Q",c:"0 H⁺ pumped|0|none|0 H+",n:"Why FADH₂ makes less ATP than NADH."},
+  {f:"Ubiquinol (QH₂)|Ubiquinol|QH2|CoQH2",e:"Complex III|CoQH2-cytochrome c oxidoreductase|Cytochrome bc1 complex|Cytochrome reductase",t:"Cytochrome c|Cyt c",c:"4 H⁺ pumped|4|4 H+",n:"The Q cycle."},
+  {f:"Cytochrome c|Cyt c",e:"Complex IV|Cytochrome c oxidase|Cytochrome oxidase",t:"H₂O (O₂ reduced)|H2O|water|O2",c:"2 H⁺ pumped|2|2 H+",n:"O₂ is the final electron acceptor. Blocked by cyanide and CO."},
+  {f:"ADP + Pi|ADP",e:"ATP synthase|Complex V|F0F1 ATPase",t:"ATP",c:"H⁺ flows back into the matrix|H+|protons|H+ gradient|proton gradient",n:"F₀ is the H⁺ channel, F₁ makes ATP. About 2.5 ATP per NADH and 1.5 per FADH₂. Uncouplers (DNP, thermogenin) let H⁺ leak, giving heat instead of ATP."}],
+  net:"About 30–32 ATP per glucose in total."},
+ {id:"gng",name:"Gluconeogenesis",where:"Mostly liver · Mitochondria then cytosol",rows:[
+  {f:"Pyruvate",e:"Pyruvate carboxylase",t:"Oxaloacetate|OAA",c:"ATP + CO₂, biotin|ATP, CO2|ATP|CO2|biotin",n:"Mitochondria. Activated by acetyl-CoA."},
+  {f:"Oxaloacetate|OAA",e:"PEP carboxykinase|PEPCK|Phosphoenolpyruvate carboxykinase",t:"Phosphoenolpyruvate|PEP",c:"GTP → GDP, CO₂ released|GTP|GTP, CO2",n:"OAA leaves the mitochondria as malate first."},
+  {f:"Phosphoenolpyruvate|PEP",e:"Glycolytic enzymes run in reverse|reversible glycolytic enzymes|glycolysis enzymes",t:"Fructose-1,6-bisphosphate|F-1,6-BP|F16BP",fixed:1},
+  {f:"Fructose-1,6-bisphosphate|F-1,6-BP|F16BP",e:"Fructose-1,6-bisphosphatase|F-1,6-BPase|FBPase-1|FBPase",t:"Fructose-6-phosphate|F6P",c:"releases Pi|Pi|H2O",n:"Rate-limiting. Activated by ATP; inhibited by AMP and fructose-2,6-bisphosphate."},
+  {f:"Fructose-6-phosphate|F6P",e:"Phosphoglucose isomerase|Glucose-6-phosphate isomerase",t:"Glucose-6-phosphate|G6P"},
+  {f:"Glucose-6-phosphate|G6P",e:"Glucose-6-phosphatase",t:"Glucose",c:"releases Pi|Pi|H2O",n:"In the ER of liver (and kidney). Muscle lacks it, so muscle glycogen can't raise blood glucose."}],
+  net:"Substrates: lactate, alanine, glycerol (not even-chain fatty acids or acetyl-CoA)."},
+ {id:"ppp",name:"Pentose phosphate pathway",where:"Cytosol",rows:[
+  {sec:"Oxidative phase (makes NADPH)"},
+  {f:"Glucose-6-phosphate|G6P",e:"Glucose-6-phosphate dehydrogenase|G6PD|G6PDH",t:"6-Phosphogluconolactone",c:"NADP⁺ → NADPH|NADPH",n:"Rate-limiting. Activated by NADP⁺ and insulin; inhibited by NADPH. G6PD deficiency causes hemolytic anemia."},
+  {f:"6-Phosphogluconolactone",e:"Lactonase|6-Phosphogluconolactonase",t:"6-Phosphogluconate",c:"+ H₂O|H2O|water"},
+  {f:"6-Phosphogluconate",e:"6-Phosphogluconate dehydrogenase",t:"Ribulose-5-phosphate",c:"NADP⁺ → NADPH, CO₂ released|NADPH, CO2|NADPH|CO2, NADPH"},
+  {sec:"Non-oxidative phase (reversible)"},
+  {f:"Ribulose-5-phosphate",e:"Ribose-5-phosphate isomerase|Phosphopentose isomerase",t:"Ribose-5-phosphate",n:"Ribose-5-phosphate is used for nucleotides."},
+  {f:"Pentose phosphates",e:"Transketolase + Transaldolase|Transketolase, transaldolase|transketolase and transaldolase",t:"Fructose-6-phosphate + Glyceraldehyde-3-phosphate|F6P + G3P|F6P, G3P|F6P + GAP",c:"TPP (B1) for transketolase|TPP|thiamine",n:"Links back to glycolysis."}],
+  net:"NADPH is for fatty acid and cholesterol synthesis and keeping glutathione reduced."},
+ {id:"glyg",name:"Glycogen metabolism",where:"Liver and muscle · Cytosol",rows:[
+  {sec:"Glycogenesis (building)"},
+  {f:"Glucose-6-phosphate|G6P",e:"Phosphoglucomutase",t:"Glucose-1-phosphate|G1P"},
+  {f:"Glucose-1-phosphate|G1P",e:"UDP-glucose pyrophosphorylase",t:"UDP-glucose",c:"UTP in, PPi out|UTP|UTP, PPi"},
+  {f:"UDP-glucose",e:"Glycogen synthase",t:"Glycogen (α-1,4 chain)|Glycogen",n:"Rate-limiting. Activated by insulin and G6P; inhibited by glucagon and epinephrine."},
+  {f:"α-1,4 chain|alpha-1,4 chain",e:"Branching enzyme|Glycosyl α-1,4:α-1,6 transferase",t:"α-1,6 branch|alpha-1,6 branch|branch"},
+  {sec:"Glycogenolysis (breaking down)"},
+  {f:"Glycogen",e:"Glycogen phosphorylase",t:"Glucose-1-phosphate|G1P",c:"+ Pi, PLP (B6)|Pi|PLP|phosphate",n:"Rate-limiting; breaks α-1,4 bonds. Activated by glucagon, epinephrine, and AMP in muscle; inhibited by insulin, ATP and G6P."},
+  {f:"α-1,6 branch point|alpha-1,6 branch|branch",e:"Debranching enzyme|Glycogen debranching enzyme|α-1,6-glucosidase",t:"Free glucose|glucose",n:"Moves 3 residues onto a chain, then cuts the α-1,6 bond."},
+  {f:"Glucose-1-phosphate|G1P",e:"Phosphoglucomutase",t:"Glucose-6-phosphate|G6P"}]},
+ {id:"fas",name:"Fatty acid synthesis",where:"Cytosol (mostly liver)",rows:[
+  {f:"Citrate (mitochondria)|Citrate",e:"Citrate shuttle, then ATP-citrate lyase|ATP-citrate lyase|citrate lyase|citrate shuttle",t:"Acetyl-CoA (cytosol)|Acetyl-CoA",c:"ATP|ATP, CoA",n:"Acetyl-CoA can't cross the inner membrane, so it leaves as citrate."},
+  {f:"Acetyl-CoA (cytosol)|Acetyl-CoA",e:"Acetyl-CoA carboxylase|ACC",t:"Malonyl-CoA",c:"ATP + CO₂, biotin|ATP, CO2|ATP|CO2|biotin|bicarbonate",n:"Rate-limiting. Activated by insulin and citrate; inhibited by glucagon and palmitoyl-CoA. Malonyl-CoA blocks β-oxidation (CPT I)."},
+  {f:"Malonyl-CoA + Acetyl-CoA|Malonyl-CoA",e:"Fatty acid synthase|Palmitate synthase|FAS",t:"Palmitate (16:0)|Palmitate|palmitic acid",c:"NADPH|NADPH (from PPP)",n:"7 rounds of: condensation, reduction, dehydration, reduction. Each adds 2 carbons."}]},
+ {id:"box",name:"β-oxidation",where:"Activation in cytosol · Oxidation in mitochondria",rows:[
+  {sec:"Activation and transport"},
+  {f:"Fatty acid",e:"Fatty acyl-CoA synthetase|Acyl-CoA synthetase|Thiokinase",t:"Fatty acyl-CoA|Acyl-CoA",c:"ATP → AMP + PPi, CoA|ATP|ATP, CoA",n:"Uses 2 high-energy bonds."},
+  {f:"Fatty acyl-CoA|Acyl-CoA",e:"Carnitine acyltransferase I|CPT I|CPT1|Carnitine palmitoyltransferase I",t:"Fatty acylcarnitine|Acylcarnitine",c:"Carnitine|carnitine in, CoA out",n:"Rate-limiting. Inhibited by malonyl-CoA."},
+  {f:"Fatty acylcarnitine|Acylcarnitine",e:"Carnitine acyltransferase II|CPT II|CPT2|Carnitine palmitoyltransferase II",t:"Fatty acyl-CoA (matrix)|Fatty acyl-CoA|Acyl-CoA"},
+  {sec:"Each round (removes 2 carbons)"},
+  {f:"Fatty acyl-CoA (matrix)|Fatty acyl-CoA|Acyl-CoA",e:"Acyl-CoA dehydrogenase",t:"trans-Δ²-Enoyl-CoA|Enoyl-CoA|trans-enoyl-CoA",c:"FAD → FADH₂|FADH2",n:"Oxidation."},
+  {f:"trans-Δ²-Enoyl-CoA|Enoyl-CoA|trans-enoyl-CoA",e:"Enoyl-CoA hydratase",t:"3-Hydroxyacyl-CoA|β-Hydroxyacyl-CoA|L-3-hydroxyacyl-CoA",c:"+ H₂O|H2O|water",n:"Hydration."},
+  {f:"3-Hydroxyacyl-CoA|β-Hydroxyacyl-CoA|L-3-hydroxyacyl-CoA",e:"3-Hydroxyacyl-CoA dehydrogenase|β-Hydroxyacyl-CoA dehydrogenase",t:"3-Ketoacyl-CoA|β-Ketoacyl-CoA",c:"NAD⁺ → NADH|NADH",n:"Oxidation."},
+  {f:"3-Ketoacyl-CoA|β-Ketoacyl-CoA",e:"Thiolase|β-Ketothiolase|ketothiolase",t:"Acetyl-CoA + Acyl-CoA (2 C shorter)|Acetyl-CoA",c:"+ CoA-SH|CoA",n:"Thiolysis."}],
+  net:"Each round: 1 FADH₂, 1 NADH, 1 acetyl-CoA. Palmitate (16 C) takes 7 rounds and gives 8 acetyl-CoA. Odd chains end in propionyl-CoA → succinyl-CoA (needs B12)."},
+ {id:"ket",name:"Ketone bodies",where:"Made in liver mitochondria · Used by brain, heart, muscle",rows:[
+  {sec:"Ketogenesis (liver)"},
+  {f:"2 Acetyl-CoA|Acetyl-CoA",e:"Thiolase",t:"Acetoacetyl-CoA"},
+  {f:"Acetoacetyl-CoA",e:"HMG-CoA synthase",t:"HMG-CoA",c:"+ Acetyl-CoA|Acetyl-CoA",n:"Rate-limiting for ketogenesis (mitochondrial)."},
+  {f:"HMG-CoA",e:"HMG-CoA lyase",t:"Acetoacetate",c:"Acetyl-CoA released|Acetyl-CoA"},
+  {f:"Acetoacetate",e:"β-Hydroxybutyrate dehydrogenase|beta-hydroxybutyrate dehydrogenase|3-hydroxybutyrate dehydrogenase",t:"β-Hydroxybutyrate|beta-hydroxybutyrate|3-hydroxybutyrate",c:"NADH → NAD⁺|NADH",n:"Acetoacetate can also break down on its own to acetone (fruity breath)."},
+  {sec:"Ketolysis (other tissues)"},
+  {f:"β-Hydroxybutyrate|beta-hydroxybutyrate|3-hydroxybutyrate",e:"β-Hydroxybutyrate dehydrogenase|beta-hydroxybutyrate dehydrogenase|3-hydroxybutyrate dehydrogenase",t:"Acetoacetate",c:"NAD⁺ → NADH|NADH"},
+  {f:"Acetoacetate",e:"Succinyl-CoA acetoacetate-CoA transferase|Thiophorase|SCOT|succinyl-CoA transferase",t:"Acetoacetyl-CoA",c:"Succinyl-CoA → Succinate|Succinyl-CoA",n:"The liver lacks this enzyme, so it can't use its own ketones."},
+  {f:"Acetoacetyl-CoA",e:"Thiolase",t:"2 Acetyl-CoA|Acetyl-CoA"}]},
+ {id:"urea",name:"Urea cycle",where:"Liver · Mitochondria (steps 1–2) then cytosol",rows:[
+  {f:"NH₄⁺ + HCO₃⁻|NH4+ + HCO3-|ammonia + bicarbonate|NH4, HCO3|NH3 + CO2",e:"Carbamoyl phosphate synthetase I|CPS I|CPS1|Carbamoyl phosphate synthetase",t:"Carbamoyl phosphate",c:"2 ATP|ATP",n:"Rate-limiting. Activated by N-acetylglutamate."},
+  {f:"Carbamoyl phosphate + Ornithine|Carbamoyl phosphate, Ornithine",e:"Ornithine transcarbamylase|OTC|ornithine transcarbamoylase",t:"Citrulline",n:"Citrulline then leaves the mitochondria."},
+  {f:"Citrulline + Aspartate|Citrulline, Aspartate",e:"Argininosuccinate synthetase|Argininosuccinate synthase",t:"Argininosuccinate",c:"ATP → AMP + PPi|ATP",n:"Aspartate brings in the second nitrogen."},
+  {f:"Argininosuccinate",e:"Argininosuccinate lyase|Argininosuccinase",t:"Arginine + Fumarate|Arginine, Fumarate",n:"Fumarate links to the TCA cycle."},
+  {f:"Arginine",e:"Arginase",t:"Urea + Ornithine|Urea, Ornithine",c:"+ H₂O|H2O|water",n:"Ornithine goes back into the mitochondria."}]},
+ {id:"reg",name:"Rate-limiting enzymes and regulation",where:"Across pathways",cols:["Pathway","Rate-limiting enzyme","Activated by","Inhibited by"],kinds:["x","e","c","c"],cells:[
+  ["Glycolysis","Phosphofructokinase-1|PFK-1|PFK1|Phosphofructokinase","AMP, Fructose-2,6-bisphosphate|AMP, F-2,6-BP|AMP, F26BP","ATP, Citrate"],
+  ["Pyruvate → Acetyl-CoA","Pyruvate dehydrogenase complex|PDH|Pyruvate dehydrogenase","Insulin, ADP|Insulin","Acetyl-CoA, NADH, ATP|Acetyl-CoA, NADH"],
+  ["Citric acid cycle","Isocitrate dehydrogenase|IDH","ADP, Ca²⁺, NAD⁺|ADP, Ca2+|ADP, Ca, NAD+|ADP, calcium","ATP, NADH"],
+  ["Gluconeogenesis","Fructose-1,6-bisphosphatase|F-1,6-BPase|FBPase-1|FBPase","ATP","AMP, Fructose-2,6-bisphosphate|AMP, F-2,6-BP|AMP, F26BP"],
+  ["Glycogenesis","Glycogen synthase","Insulin, G6P|Insulin, Glucose-6-phosphate","Glucagon, Epinephrine"],
+  ["Glycogenolysis","Glycogen phosphorylase","Glucagon, Epinephrine, AMP","Insulin, ATP, G6P|Insulin, ATP, Glucose-6-phosphate"],
+  ["Pentose phosphate pathway","Glucose-6-phosphate dehydrogenase|G6PD|G6PDH","NADP⁺, Insulin|NADP+, Insulin","NADPH"],
+  ["Fatty acid synthesis","Acetyl-CoA carboxylase|ACC","Insulin, Citrate","Glucagon, Palmitoyl-CoA"],
+  ["β-oxidation","Carnitine acyltransferase I|CPT I|CPT1|Carnitine palmitoyltransferase I","—","Malonyl-CoA"],
+  ["Ketogenesis","HMG-CoA synthase","Glucagon|Low insulin, glucagon","Insulin"],
+  ["Cholesterol synthesis","HMG-CoA reductase","Insulin","Cholesterol, Statins|Cholesterol, Glucagon, Statins|Cholesterol"],
+  ["Urea cycle","Carbamoyl phosphate synthetase I|CPS I|CPS1","N-acetylglutamate|NAG|N-acetyl glutamate","—"]]}
+];
+const PW_HIDE={e:"Enzymes",m:"Molecules",c:"Cofactors and reagents",all:"Mix of everything"};
+let PW=null; /* current drill: {id, blanks:{key:true}, ans:{key:text}, res:{key:"ok"|"no"|"shown"}, done, saved} */
+function drills(){if(!S.drills||typeof S.drills!=="object")S.drills={mode:"type",hide:"all",last:{}};S.drills.last=S.drills.last||{};return S.drills;}
+const pwMain=s=>String(s).split("|")[0];
+const pwNorm=s=>String(s).toLowerCase().replace(/α/g,"alpha").replace(/β/g,"beta").replace(/δ/g,"delta").replace(/[₀-₉]/g,c=>"0123456789"["₀₁₂₃₄₅₆₇₈₉".indexOf(c)]).replace(/[⁺]/g,"+").replace(/[⁻]/g,"-").replace(/\b(iv|iii|ii|i|v)\b/g,m=>({i:"1",ii:"2",iii:"3",iv:"4",v:"5"})[m]).replace(/\b(the|enzyme)\b/g,"").replace(/[^a-z0-9+]/g,"");
+function pwLev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t;}}return d[b.length];}
+function pwMatch(given,answer){const g=pwNorm(given);if(!g)return false;
+  return String(answer).split("|").some(alt=>{const a=pwNorm(alt);if(!a)return false;if(g===a)return true;
+    /* small typos are fine on long names */
+    if(a.length>=7&&pwLev(g,a)<=Math.floor(a.length/8))return true;
+    /* lists ("ATP, Citrate"): every expected item must be there, in any order */
+    const parts=alt.split(/,|\+|→| and /).map(pwNorm).filter(x=>x&&!/^(in|out|released|releases)$/.test(x));
+    if(parts.length>1){const gs=String(given).split(/,|\+|&|;|\/|→| and /i).map(pwNorm).filter(Boolean);return parts.every(p=>gs.some(x=>x===p||(p.length>=7&&pwLev(x,p)<=Math.floor(p.length/8))));}
+    return false;});}
+function pwFields(p){const out=[];if(p.cells){p.cells.forEach((r,i)=>r.forEach((c,j)=>{if(p.kinds[j]!=="x"&&c!=="—")out.push({k:i+"."+j,kind:p.kinds[j],a:c});}));return out;}
+  p.rows.forEach((r,i)=>{if(r.sec)return;const prev=pwPrev(p,i);if(!(prev&&prev.t===r.f))out.push({k:i+".f",kind:"m",a:r.f});if(!r.fixed){out.push({k:i+".e",kind:"e",a:r.e});}out.push({k:i+".t",kind:"m",a:r.t});if(r.c&&!r.fixed)out.push({k:i+".c",kind:"c",a:r.c});});return out;}
+function pwPrev(p,i){const r=p.rows[i-1];return r&&!r.sec?r:null;}
+function pwStart(id){const p=PATHWAYS.find(x=>x.id===id);if(!p)return;const D=drills(),hide=D.hide;const f=pwFields(p);
+  let pool=hide==="all"?f:f.filter(x=>x.kind===hide);if(!pool.length)pool=f;
+  /* "all" hides about half, chosen at random; a single kind hides every field of that kind */
+  let pick=hide==="all"?pool.filter(()=>Math.random()<0.5):pool.slice();if(!pick.length)pick=[pool[Math.floor(Math.random()*pool.length)]];
+  PW={id,blanks:Object.fromEntries(pick.map(x=>[x.k,true])),ans:{},res:{},done:false,saved:false};}
+function pwAnswer(p,k){const [i,f]=k.split(".");if(p.cells)return p.cells[+i][+f];const r=p.rows[+i];return f==="f"?r.f:f==="e"?r.e:f==="t"?r.t:r.c;}
+function pwSaveScore(p){if(PW.saved)return;const ks=Object.keys(PW.blanks),r=ks.filter(k=>PW.res[k]==="ok").length;drills().last[p.id]={d:todayS(),r,t:ks.length};PW.saved=true;save();}
+function pwCell(p,k,shown,cls){const a=pwAnswer(p,k);
+  if(!PW||!PW.blanks[k])return `<span class="${cls}">${esc(pwMain(a))}</span>`;
+  const st=PW.res[k],mode=drills().mode;
+  if(st)return `<span class="${cls} pw-b pw-${st==="ok"?"ok":"no"}">${st!=="ok"&&PW.ans[k]?`<s>${esc(PW.ans[k])}</s> `:""}${esc(pwMain(a))}${st==="no"&&mode==="type"&&PW.ans[k]?` <button class="pw-fix" data-pwfix="${k}">I was right</button>`:""}</span>`;
+  if(mode==="reveal")return PW.res[k+"?"]?`<span class="${cls} pw-b">${esc(pwMain(a))}<span class="pw-self"><button class="btn small" data-pwself="${k}" data-v="ok">✓</button><button class="btn small" data-pwself="${k}" data-v="no">✗</button></span></span>`:`<button class="${cls} pw-b pw-hid" data-pwshow="${k}">${shown}</button>`;
+  return `<input class="${cls} pw-in" data-pwin="${k}" value="${esc(PW.ans[k]||"")}" placeholder="${shown}" autocomplete="off" autocapitalize="off" spellcheck="false">`;}
+function vPaths(v){const D=drills();
+  const p=PW?PATHWAYS.find(x=>x.id===PW.id):null;
+  if(!p){v.innerHTML=`<div class="stack" style="gap:20px">
+    <div class="stack tight"><h1>Pathways</h1><span class="muted small">Pick a pathway. Some names are hidden; fill them in, then check. Keep doing a full blank-page write-out once or twice a week too.</span></div>
+    ${pwOpts(D)}
+    <ul class="list pw-list">${PATHWAYS.map(x=>{const l=D.last[x.id];return `<li><div class="main"><b>${esc(x.name)}</b><div class="muted small">${esc(x.where)}${l?` · last: ${l.r}/${l.t} on ${esc(shortD(l.d))}`:""}</div></div><button class="btn small" data-pwgo="${x.id}">Drill</button></li>`;}).join("")}</ul></div>`;
+    pwBindOpts(v);v.querySelectorAll("[data-pwgo]").forEach(b=>b.onclick=()=>{pwStart(b.dataset.pwgo);render();window.scrollTo({top:0});});return;}
+  const ks=Object.keys(PW.blanks),right=ks.filter(k=>PW.res[k]==="ok").length,open=ks.filter(k=>!PW.res[k]).length;
+  let body;
+  if(p.cells){body=`<ul class="list pw-reg">${p.cells.map((r,i)=>`<li><div class="main stack tight"><b>${esc(r[0])}</b>${r.slice(1).map((c,j)=>`<div class="pw-kv"><span class="label">${esc(p.cols[j+1])}</span><div>${c==="—"?`<span class="muted">—</span>`:pwCell(p,i+"."+(j+1),"?","pw-v")}</div></div>`).join("")}</div></li>`).join("")}</ul>`;}
+  else{body=`<div class="pw-chain">${p.rows.map((r,i)=>{if(r.sec)return `<h3 class="pw-sec">${esc(r.sec)}</h3>`;const prev=pwPrev(p,i);
+    return `${prev&&prev.t===r.f?"":`<div class="pw-mol">${pwCell(p,i+".f","molecule","pw-v")}</div>`}
+      <div class="pw-step"><span class="pw-arrow" aria-hidden="true">↓</span><div class="stack tight" style="min-width:0;flex:1">
+        <div>${r.fixed?`<span class="pw-v muted">${esc(pwMain(r.e))}</span>`:pwCell(p,i+".e","enzyme","pw-v pw-enz")}</div>
+        ${r.c?`<div class="small">${r.fixed?esc(pwMain(r.c)):pwCell(p,i+".c","cofactor / reagent","pw-v")}</div>`:""}
+        ${r.n&&PW.done?`<div class="muted small">${esc(r.n)}</div>`:""}</div></div>
+      <div class="pw-mol">${pwCell(p,i+".t","molecule","pw-v")}</div>`;}).join("")}</div>`;}
+  v.innerHTML=`<div class="stack" style="gap:16px">
+    <button class="btn link" id="pw-back" style="align-self:flex-start">← All pathways</button>
+    <div class="stack tight"><h1>${esc(p.name)}</h1><span class="muted small">${esc(p.where)} · ${ks.length} blank${ks.length>1?"s":""} · hiding ${esc(PW_HIDE[D.hide].toLowerCase())}</span></div>
+    ${PW.done?`<div class="panel row between"><b class="num" style="font-size:1.1rem">${right} of ${ks.length} right</b><span class="row"><button class="btn primary" id="pw-again">New blanks</button></span></div>`:""}
+    <section class="panel">${body}${p.net&&PW.done?`<p class="muted small" style="margin-top:12px">${esc(p.net)}</p>`:""}</section>
+    ${PW.done?"":`<div class="row">${D.mode==="type"?`<button class="btn primary big" id="pw-check">Check</button><button class="btn" id="pw-give">Show answers</button>`:open?`<span class="muted small">Say each one, tap to reveal, then mark ✓ or ✗. ${open} left.</span><button class="btn" id="pw-give">Show all</button>`:""}<button class="btn" id="pw-again">New blanks</button></div>`}
+  </div>`;
+  $("#pw-back").onclick=()=>{PW=null;render();};
+  const again=v.querySelectorAll("#pw-again");again.forEach(b=>b.onclick=()=>{pwStart(p.id);render();});
+  v.querySelectorAll("[data-pwin]").forEach(el=>{el.oninput=()=>{PW.ans[el.dataset.pwin]=el.value;};
+    el.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const all=[...v.querySelectorAll("[data-pwin]")],n=all[all.indexOf(el)+1];if(n)n.focus();else $("#pw-check")?.click();}};});
+  const finish=()=>{PW.done=true;pwSaveScore(p);render();};
+  const chk=$("#pw-check");if(chk)chk.onclick=()=>{ks.forEach(k=>{PW.res[k]=pwMatch(PW.ans[k]||"",pwAnswer(p,k))?"ok":"no";});finish();};
+  const give=$("#pw-give");if(give)give.onclick=()=>{ks.forEach(k=>{if(!PW.res[k])PW.res[k]=D.mode==="type"&&pwMatch(PW.ans[k]||"",pwAnswer(p,k))?"ok":"no";});finish();};
+  v.querySelectorAll("[data-pwshow]").forEach(b=>b.onclick=()=>{PW.res[b.dataset.pwshow+"?"]=1;render();});
+  v.querySelectorAll("[data-pwself]").forEach(b=>b.onclick=()=>{const k=b.dataset.pwself;PW.res[k]=b.dataset.v;delete PW.res[k+"?"];if(ks.every(x=>PW.res[x]))finish();else render();});
+  v.querySelectorAll("[data-pwfix]").forEach(b=>b.onclick=()=>{PW.res[b.dataset.pwfix]="ok";const l=drills().last[p.id];if(l&&PW.saved){l.r=ks.filter(k=>PW.res[k]==="ok").length;save();}render();});
+}
+function pwOpts(D){return `<div class="stack tight"><span class="label">Hide</span><div class="seg" id="pw-hide">${Object.entries(PW_HIDE).map(([k,l])=>`<button aria-pressed="${D.hide===k}" data-v="${k}">${l}</button>`).join("")}</div>
+  <span class="label" style="margin-top:6px">Answer by</span><div class="seg" id="pw-mode"><button aria-pressed="${D.mode==="type"}" data-v="type">Typing</button><button aria-pressed="${D.mode==="reveal"}" data-v="reveal">Saying it, then tap to reveal</button></div></div>`;}
+function pwBindOpts(v){[["#pw-hide","hide"],["#pw-mode","mode"]].forEach(([s,f])=>{const el=v.querySelector(s);if(el)el.onclick=e=>{const b=e.target.closest("[data-v]");if(!b)return;drills()[f]=b.dataset.v;save();render();};});}
+
 load(); setTimeout(sweepImgs,3000); KNOWN=new Set([...S.items,...S.wins].map(x=>x.id));
 const h0=(location.hash||"").slice(1); if(ROUTES.includes(h0)) view=h0;
 window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(ROUTES.includes(k)&&k!==view)go(k);});
