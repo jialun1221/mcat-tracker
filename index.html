@@ -2030,8 +2030,13 @@ const cleanConcept=s=>{let t=String(s).replace(/[’‘]/g,"'").replace(/\s+/g,"
   return t.split(/\s+/).slice(0,9).join(" ").replace(/[.?!,;:]+$/,"").trim();};
 const CARS_QT_KW=[[/main idea|main point|central (idea|thesis|claim)|thesis|summar|primary purpose/i,"Main idea"],[/\bimpl(y|ies|ied|icit)|infer|deduc|\bassume|must be true|suggests?\b/i,"Inference"],[/tone|attitude|author.{0,25}\b(think|feel|believe|view|opinion)|opinion/i,"Author's attitude"],[/purpose of|function of|why the author (mention|include|cite|use)|in order to/i,"Paragraph function"],[/structure of the argument|argument structure|how the author (builds|structures)/i,"Argument structure"],[/\bmean(ing|s)? (of|by)\b|what .{0,25}\bmeans?\b|word choice|\bphrase\b|\bterm\b|in context/i,"Meaning in context"],[/support(s|ed)? (the|a|his|her|their)? ?(claim|argument)|evidence for|evaluat/i,"Support for a claim"],[/strength|weaken|challenge|undermin|counter/i,"Strengthen / weaken"],[/analog|most similar|similar to/i,"Analogy"],[/appl(y|ied|ication)|new situation|scenario|would the author|predict/i,"Application"],[/detail|paraphras|according to the passage|stated/i,"Detail"]];
 const CARS_TRAP_KW=[[/extreme|too strong|always|never|absolute|all\b|none\b/i,"extreme"],[/scope|beyond|outside|too broad|not in the passage|brought in|outside knowledge|my own (opinion|knowledge|view)/i,"scope"],[/who said|whose view|critic|attribut|author'?s view|not the author|someone else'?s|opposing view/i,"attrib"],[/too narrow|only one paragraph|just a detail|detail.{0,20}main/i,"detail"],[/missed the (word )?"?(not|except|least)"?|\bexcept\b|\bleast\b|qualif|negat/i,"qualifier"],[/true but|true statement|technically true|true,? but/i,"wrongq"]];
+/* UWorld Qids typed in brackets after a question, e.g. "[12345]" or "[Qid 12345, 67890]". */
+const QID_RE=/\[\s*(?:q(?:id)?\s*[:#]?\s*)?(\d{3,9}(?:\s*[,;/ ]\s*\d{3,9})*)\s*\]/gi;
+const qidsOf=text=>[...new Set([...String(text||"").matchAll(QID_RE)].flatMap(m=>m[1].match(/\d+/g)))];
+const noQids=t=>String(t||"").replace(QID_RE,"").replace(/[ \t]{2,}/g," ").replace(/\s+([.,;:])/g,"$1").trim();
+const qidLine=s=>{const q=qidsOf(s.notes);return q.length?`<div class="row small" style="gap:8px;margin-top:4px"><span class="muted">Qids</span><span class="num" style="user-select:all">${esc(q.join(", "))}</span><button type="button" class="btn small" data-qids="${esc(q.join(", "))}">Copy</button></div>`:"";};
 function extractGaps(text,sec,fmt){
-  return splitEntries(text,fmt).map(({qn,text:s,html,imgs})=>{
+  return splitEntries(text,fmt).map(({qn,text:s,html,imgs})=>{s=noQids(s);if(html)html=noQids(html);
     const label=qn?`Q${qn}${s?" · "+s:""}`:s, fx={nh:html,th:html?(qn?`Q${qn} · ${html}`:html):"",imgs:imgs||[]};
     const err=classifyErr(s);
     if(sec==="CARS"){const qt=(CARS_QT_KW.find(([r])=>r.test(s))||[0,""])[1];return {kind:"cars",text:label,note:s,...fx,qn,err,qtype:qt,traps:CARS_TRAP_KW.filter(([r])=>r.test(s)).map(x=>x[1]),on:true};}
@@ -2056,7 +2061,7 @@ function gapAction(g){
   return {content:"Review the concept, then do 3 new questions",application:"Do 3 passage-based questions on it",reasoning:"Say why each wrong choice is wrong",calculation:"Do 5 calculation questions, writing units",interpretation:"Restate the stem and figure before answering",unknown:"Redo it and write down why the right answer is right"}[g.err];
 }
 let PD=null;
-const freshPD=()=>({date:todayS(),source:S.settings.lastSource||"UWorld",sec:"",total:"",correct:"",notes:"",paste:"",step:"form",gaps:[]});
+const freshPD=()=>({date:todayS(),source:S.settings.lastSource||"UWorld",sec:"",total:"",correct:"",testNo:"",notes:"",paste:"",step:"form",gaps:[]});
 function vPractice(v){
   if(!PD) PD=freshPD();
   if(PD.step==="confirm") return vPracticeConfirm(v);
@@ -2068,18 +2073,19 @@ function vPractice(v){
      <h2>Log a session</h2>
      <div class="stack tight"><span class="label">Source</span>${chipRow("ps-src",["UWorld","AAMC","Kaplan","Other"].map(x=>[x,x]),PD.source)}</div>
      <div class="stack tight"><span class="label">Section</span>${chipRow("ps-sec",Object.entries(SEC_LABEL),PD.sec)}</div>
-     <div class="fields"><label class="f">Date<input id="ps-date" type="date" value="${esc(PD.date||todayS())}" max="${todayS()}"></label><label class="f">Questions<input id="ps-total" type="number" min="1" inputmode="numeric" value="${esc(PD.total)}"></label><label class="f">Correct<input id="ps-correct" type="number" min="0" inputmode="numeric" value="${esc(PD.correct)}"></label></div>
+     <div class="fields"><label class="f">Date<input id="ps-date" type="date" value="${esc(PD.date||todayS())}" max="${todayS()}"></label><label class="f">Questions<input id="ps-total" type="number" min="1" inputmode="numeric" value="${esc(PD.total)}"></label><label class="f">Correct<input id="ps-correct" type="number" min="0" inputmode="numeric" value="${esc(PD.correct)}"></label><label class="f">Test #<input id="ps-test" inputmode="numeric" autocomplete="off" value="${esc(PD.testNo||"")}"></label></div>
      <div class="f">Mistakes and confusion${rtBox("ps-notes",PD.notes,PD.notesFmt,{rows:5,pics:1,ph:"One per line, for example:\nforgot competitive inhibitors raise Km\nmixed up Ka and Kb in a buffer calculation\nmisread the y-axis on the enzyme graph"})}</div>
      <details><summary>Paste an analysis page</summary><textarea id="ps-paste" rows="4" style="margin-top:8px" placeholder="Paste a Kaplan review table here">${esc(PD.paste)}</textarea></details>
      <div class="row"><button class="btn primary" id="ps-go">Analyze</button></div>
    </section>
-   ${ss.length?`<section class="stack tight"><h3 class="eyebrow">Recent sessions</h3><ul class="list">${ss.slice(0,6).map(s=>`<li><div class="main">${s.notes||s.paste?`<details><summary style="font-weight:400;color:var(--ink)">${shortD(s.date)} · ${esc(s.source)} · ${esc(SEC_LABEL[s.sec]||s.sec)}</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${rtx(s,"notes")}${s.paste?`<span class="muted">${s.notes?"\n":""}+ pasted analysis saved</span>`:""}</div></details>`:`${shortD(s.date)} · ${esc(s.source)} · ${esc(SEC_LABEL[s.sec]||s.sec)}`}</div><span class="num muted small">${s.total?`${s.correct??"—"}/${s.total}${s.correct!=null?` · ${Math.round(s.correct/s.total*100)}%`:""}`:""}${(s.gapIds||[]).length?` · ${s.gapIds.length} gap${s.gapIds.length>1?"s":""}`:""}</span></li>`).join("")}</ul></section>`:""}
+   ${ss.length?`<section class="stack tight"><h3 class="eyebrow">Recent sessions</h3><ul class="list">${ss.slice(0,6).map(s=>`<li><div class="main">${s.notes||s.paste?`<details><summary style="font-weight:400;color:var(--ink)">${shortD(s.date)} · ${esc(s.source)} · ${esc(SEC_LABEL[s.sec]||s.sec)}${s.testNo?` · Test ${esc(s.testNo)}`:""}</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${rtx(s,"notes")}${s.paste?`<span class="muted">${s.notes?"\n":""}+ pasted analysis saved</span>`:""}</div></details>`:`${shortD(s.date)} · ${esc(s.source)} · ${esc(SEC_LABEL[s.sec]||s.sec)}${s.testNo?` · Test ${esc(s.testNo)}`:""}`}${qidLine(s)}</div><span class="num muted small">${s.total?`${s.correct??"—"}/${s.total}${s.correct!=null?` · ${Math.round(s.correct/s.total*100)}%`:""}`:""}${(s.gapIds||[]).length?` · ${s.gapIds.length} gap${s.gapIds.length>1?"s":""}`:""}</span></li>`).join("")}</ul></section>`:""}
   </div>`;
   bindCommon(v);
+  v.querySelectorAll("[data-qids]").forEach(b=>b.onclick=()=>copy(b.dataset.qids,"Qids copied. Paste them into UWorld."));
   const single=(id,key)=>$("#"+id).onclick=e=>{const c=e.target.closest("[data-v]");if(!c)return;PD[key]=c.dataset.v;$("#"+id).querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===PD[key]));};
   single("ps-src","source");single("ps-sec","sec");
   $("#ps-go").onclick=()=>{
-    PD.date=$("#ps-date").value||todayS();PD.total=$("#ps-total").value;PD.correct=$("#ps-correct").value;PD.notes=$("#ps-notes").value;PD.notesFmt=$("#ps-notes").fmt;PD.paste=$("#ps-paste").value;
+    PD.date=$("#ps-date").value||todayS();PD.total=$("#ps-total").value;PD.correct=$("#ps-correct").value;PD.testNo=$("#ps-test").value.trim();PD.notes=$("#ps-notes").value;PD.notesFmt=$("#ps-notes").fmt;PD.paste=$("#ps-paste").value;
     if(!PD.sec) return toast("Pick a section.");
     if(PD.total&&PD.correct&&+PD.correct>+PD.total) return toast("Correct can't be more than questions.");
     let gaps=extractGaps(PD.notes,PD.sec,PD.notesFmt);
@@ -2100,7 +2106,7 @@ function pdNoteEntries(){return PD.gaps.map((x,i)=>({x,i})).filter(({x})=>x.on&&
 function vPracticeConfirm(v){
   const g=PD.gaps, pct=PD.total&&PD.correct!==""?Math.round(PD.correct/PD.total*100):null;
   v.innerHTML=`<div class="panel stack">
-   <div class="sec-title"><h2>Check and save</h2><span class="muted small num">${PD.date&&PD.date!==todayS()?shortD(PD.date)+" · ":""}${esc(PD.source)} · ${esc(SEC_LABEL[PD.sec])}${PD.total?` · ${PD.correct||0}/${PD.total}${pct!=null?` (${pct}%)`:""}`:""}</span></div>
+   <div class="sec-title"><h2>Check and save</h2><span class="muted small num">${PD.date&&PD.date!==todayS()?shortD(PD.date)+" · ":""}${esc(PD.source)} · ${esc(SEC_LABEL[PD.sec])}${PD.testNo?` · Test ${esc(PD.testNo)}`:""}${PD.total?` · ${PD.correct||0}/${PD.total}${pct!=null?` (${pct}%)`:""}`:""}</span></div>
    ${g.length?`<p class="muted small">${g.length} gap${g.length>1?"s":""} found. Untick anything that isn't a real gap.${g.some(x=>x.note&&!x.by)?" Reasons not read by Claude are a first guess from keywords.":""}</p>${notesPanel("pd",pdNoteEntries(),g.filter(x=>x.by).length)}<ul class="list gaps">${g.map((x,i)=>`<li data-gpics="${i}" tabindex="-1" style="outline:none"><input type="checkbox" data-gon="${i}" ${x.on?"checked":""} aria-label="Keep this gap" style="margin-top:4px"><div class="main stack tight">
       ${x.kind==="cars"?`<b>${esc(x.qtype||"CARS question")}${x.qtype&&skillOf(x.qtype)?` <span class="muted small">· ${esc(SKILL_SHORT[skillOf(x.qtype)])}</span>`:""}</b><span class="small muted">${rtShow(x.text,x.th)}</span>${(x.traps||[]).length?`<span class="small muted">Trap: ${esc(x.traps.map(t=>CARS_TRAPS[t]).join(", "))}</span>`:""}`
         :`<input data-gt="${i}" value="${esc(x.topic)}" aria-label="Concept"><span class="small">${rtShow(x.text,x.th)}</span><span class="small muted">${esc(x.subject)}${x.outline?` · ${esc(OUT[x.outline].name)} <span class="code">${OUT[x.outline].code}</span>`:" · not matched to the outline"}</span>`}
@@ -2123,7 +2129,7 @@ function vPracticeConfirm(v){
       else{const tid=x.topicId&&norm(tname(x.topicId))===norm(x.topic)?x.topicId:findOrCreateTopic(x.topic,x.subject,x.outline||matchOutline(x.topic,x.subject),false);
         S.items.push({id,subject:x.subject,topicId:tid,result:"wrong",source:PD.source,qref:x.qn?"Q"+x.qn:"",reasons:[ERR_REASON[x.err],x.also&&ERR_REASON[x.also]].filter(Boolean),why:x.why||"",reasonBy:x.by||"",thought:x.text,...(x.th?{fmt:{thought:x.th}}:{}),imgs:(x.imgs||[]).slice(),nextTime:"",doneDate:t,reviewDate:now,created:now,cards:[],cardIdx:0,due:null,needsNewQ:false,attempts:[],sessionId:sid});}
       ids.push(id);});
-    (S.sessions=S.sessions||[]).push({id:sid,date:t,source:PD.source,sec:PD.sec,total:PD.total?+PD.total:null,correct:PD.correct!==""?+PD.correct:null,notes:PD.notes,...(PD.notesFmt?{fmt:{notes:PD.notesFmt}}:{}),imgs:rtImgIds(PD.notes,PD.notesFmt),paste:(PD.paste||"").slice(0,20000),gapIds:ids});
+    (S.sessions=S.sessions||[]).push({id:sid,date:t,source:PD.source,sec:PD.sec,total:PD.total?+PD.total:null,correct:PD.correct!==""?+PD.correct:null,...(PD.testNo?{testNo:PD.testNo}:{}),notes:PD.notes,...(PD.notesFmt?{fmt:{notes:PD.notesFmt}}:{}),imgs:rtImgIds(PD.notes,PD.notesFmt),paste:(PD.paste||"").slice(0,20000),gapIds:ids});
     S.settings.lastSource=PD.source; save();
     PD={step:"done",source:PD.source,sec:PD.sec,total:PD.total,correct:PD.correct,gaps:g.filter(x=>x.on).map(x=>({...x,action:gapAction(x)}))};
     render(); window.scrollTo({top:0});
